@@ -1,0 +1,20 @@
+# Dependency & licence register
+
+Every third-party component is listed here before it is added. The project licence is GPL-3.0-or-later.
+
+| Component | Used for | Licence | Status / notes |
+|---|---|---|---|
+| numpy | Arrays | BSD-3-Clause | In use |
+| soundfile (libsndfile) | Audio file read/write | BSD-3 / LGPL-2.1 | In use |
+| pylibrb (Python binding of Rubber Band Library) | Pitch shifting, default engine | GPLv2 (licence file); Rubber Band itself is GPL-2.0-or-later | In use. **Verify before public release:** pylibrb's licence file is GPLv2 with no "or later" stated. GPLv2-only code can't be combined with GPL-3.0. Options: confirm "or later" with the author, use Rubber Band directly, or license the project GPL-2.0-or-later. |
+| python-stretch (Signalsmith Stretch wrapper) | Alternative engine, for comparison | MIT | Optional. In tests it was off by 5–12 cents on pure tones with the default preset (see the log, 2026-12-08). |
+| scipy | Resampling, filtering (Sa detection) | BSD-3-Clause | In use |
+| essentia | Sa detection: TonicIndianArtMusic, used as a cross-check | AGPL-3.0 | **Optional** extra `[tonic]`. If it ships inside the app, the app must be AGPL-3.0. The numpy-only spectral method works without it. |
+| pytest, jupyterlab, librosa, matplotlib | Development only | MIT / BSD / ISC / PSF-based | Not shipped |
+
+## Candidates for later phases
+
+| Component | Purpose | Licence | Notes |
+|---|---|---|---|
+| Flet | Windows + Android app UI in Python | Apache-2.0 | Phase 3 |
+| compIAM (MTG) | Indian-art-music analysis tools, datasets | AGPL-3.0 | Research use on desktop |

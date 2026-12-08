@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swaralab"
+version = "0.2.0"
+description = "Tools for Indian classical music practice: tonic (Sa) conversion and more"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "soundfile", "pylibrb"]
+
+[project.optional-dependencies]
+# Essentia (AGPL-3.0) adds a second, research-validated Sa detector used as a cross-check.
+tonic = ["essentia"]
+signalsmith = ["python-stretch"]
+dev = ["pytest", "jupyterlab", "librosa", "matplotlib", "essentia"]
+
+[project.scripts]
+swaralab = "swaralab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+markers = ["slow: full-length (10+ minute) recordings; skip with -m \"not slow\""]
