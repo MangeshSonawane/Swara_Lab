@@ -15,6 +15,7 @@ Every third-party component is listed here before it is added. The project licen
 | rmvpe-onnx | RMVPE pitch tracker (ONNX Runtime) | MIT (package); model from RVC project, MIT | Optional extra `[trackers]`; downloads ~350 MB model on first use |
 | torchcrepe | CREPE pitch tracker | MIT | Optional extra `[trackers]`; pulls in PyTorch |
 | torchfcpe | FCPE pitch tracker (weights bundled) | MIT | Optional extra `[trackers]`; pulls in PyTorch |
+| FFmpeg (command-line program, called as a subprocess) | `clean`: click removal (`adeclick` filter); reading m4a/aac | LGPL-2.1+ (GPL if built with GPL parts) | Optional system program, not bundled. Without it, `clean` skips click removal |
 | pytest, jupyterlab, librosa, matplotlib | Development only | MIT / BSD / ISC / PSF-based | Not shipped |
 
 ## Candidates for later phases

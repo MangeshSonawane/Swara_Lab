@@ -77,6 +77,23 @@ Open the HTML in a browser: press play and a cursor follows the curve; click to 
 - **Trackers:** `--tracker melodia` (default), `rmvpe`, `crepe`, `fcpe`, `pyin`. The extras need `pip install -e ".[trackers]"`.
 - The HTML refers to the audio file by a relative path; keep them together, or use `--embed-audio`.
 
+### Cleaning old recordings
+
+```bash
+sudo apt install ffmpeg                                  # needed for click removal and m4a input
+swaralab clean "old record.mp3" --audition               # writes old record_clean_audition.html
+swaralab clean "old record.mp3" --audition --start 7:35 --length 45
+swaralab clean "old record.mp3" --hum 1 --clicks 2 --hiss 0.6   # clean the whole file
+```
+
+Removes hum, clicks and hiss. Nothing is trimmed and the original is never changed.
+
+- **Audition first.** The audition page plays a clip (30 s by default, a third of the way in). Each step has its own slider, and you can switch between **Cleaned**, **Original** and **Removed** without losing your place. The page mixes the parts the same way the full clean-up does. When it sounds right, copy the command at the bottom of the page.
+- **Hum:** 50 or 60 Hz mains hum is found automatically, with the harmonics that stand out. It is removed with notches half a hertz wide that follow the hum as it drifts. If the hum is off 50/60 Hz, the tool says how fast or slow the copy seems to play.
+- **Clicks** (levels 0 to 5): FFmpeg's `adeclick`. Higher levels catch fainter clicks, but also sharp plucks and tabla strokes, so listen to **Removed**.
+- **Hiss** (0 to 1): spectral gating against the noise floor learned from the whole recording. Tanpura partials and other steady tones are not counted as noise. At 1 the reduction goes down to −20 dB, never to silence.
+- **Output:** `<name>_clean.flac`, `<name>_removed.flac` (the original minus the cleaned version) and `<name>_clean.json` (the settings and what was detected). All files are 24-bit FLAC at the source sample rate.
+
 ## Repository layout
 
 | Path | Contents |

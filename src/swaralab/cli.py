@@ -3,6 +3,8 @@
   swaralab sa INPUT [--start T] [--end T] [--method auto|essentia|spectral]
   swaralab shift INPUT --to D#3 [--from C#3 | --from auto] [--start T] [--end T] [--trim] [-o OUTPUT]
   swaralab pitch INPUT [--sa E3+12] [--swaras durga | "S R m P D"] [--start T] [--end T] [-o OUT.html]
+  swaralab clean INPUT --audition [--start T] [--length S]      (try settings by ear on a clip)
+  swaralab clean INPUT [--hum 0..1] [--clicks 0..5] [--hiss 0..1]  (clean the whole recording)
 
 Times (T) are seconds or m:ss / h:mm:ss, e.g. 90, 1:30, 1:02:03.
 """
@@ -221,6 +223,66 @@ def _pitch(args: argparse.Namespace) -> None:
     print(f"Wrote {out}" + ("" if args.embed_audio else "  (keep it next to the audio file, or use --embed-audio)"))
 
 
+def _clean(args) -> None:
+    import time
+    from pathlib import Path
+    from . import clean
+    from .segments import fmt_time
+    st = clean.Settings(hum=args.hum, clicks=args.clicks, hiss=args.hiss).validate()
+    src = Path(args.input)
+    t0 = time.time()
+    x, sr = clean.load_audio(src)
+    print(f"Read {src.name}: {fmt_time(len(x) / sr)}, {sr} Hz, {x.shape[1]} channel(s).")
+    an = clean.analyse(x, sr)
+    h = an.hum
+    print(f"Hum: {h.mains_hz:.0f} Hz (measured {h.f0} Hz), harmonics {h.harmonics}" if h.harmonics else "Hum: none found")
+    hint = clean.speed_hint(h)
+    if hint:
+        print("Speed: " + hint)
+    if not clean.have_ffmpeg() and st.clicks:
+        print("FFmpeg not found: click removal is skipped (install it with 'sudo apt install ffmpeg').")
+        st.clicks = 0
+    stem = src.with_name(src.stem)
+    if args.audition:
+        start = _time(args.start)
+        if start is None:   # default: a third of the way in, past any announcement
+            start = len(x) / sr / 3
+        out = Path(args.output) if args.output else Path(f"{stem}_clean_audition.html")
+        rep = clean.build_audition(x, an, start, args.length, src.name, out, title=args.title or src.stem,
+                                   version=__version__, defaults=st)
+        a, b = rep["clip"]
+        print(f"Clip {fmt_time(a)}-{fmt_time(b)}. Click repairs per minute by level: {rep['click_events']}")
+        print(f"Wrote {out}  (open it in a browser, try the sliders, then copy the command at the bottom)")
+        return
+    import soundfile as sf
+    out = Path(args.output) if args.output else Path(f"{stem}_clean.flac")
+    rem = out.with_name(out.stem.replace("_clean", "") + "_removed.flac")
+    if out.resolve() == src.resolve():
+        raise SystemExit("Refusing to overwrite the original.")
+    print(f"Cleaning with hum {st.hum}, clicks {st.clicks}, hiss {st.hiss} ...")
+    with sf.SoundFile(out, "w", sr, x.shape[1], subtype="PCM_24", format="FLAC") as fo, \
+            (sf.SoundFile(rem, "w", sr, x.shape[1], subtype="PCM_24", format="FLAC")
+             if not args.no_removed else _Null()) as fr:
+        for s, y in clean.process_file(x, an, st, progress=lambda p: print(f"  {p * 100:3.0f} %", end="\r")):
+            fo.write(np.clip(y, -1, 1))
+            if not args.no_removed:
+                fr.write(x[s:s + len(y)] - y)
+    outputs = {"cleaned": out.name}
+    if not args.no_removed:
+        outputs["removed"] = rem.name
+    js = out.with_suffix(".json")
+    clean.write_json(js, clean.settings_record(st, an, src.name, __version__, outputs))
+    print(f"Wrote {out}" + ("" if args.no_removed else f", {rem.name}") + f" and {js.name}  ({time.time() - t0:.0f} s)")
+
+
+class _Null:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="swaralab", description="Swara Lab tools")
     p.add_argument("--version", action="version", version=__version__)
@@ -279,6 +341,22 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--title", help="page title (default: file name)")
     c.add_argument("-o", "--output", help="output HTML (default: <input>_pitch.html)")
     c.set_defaults(func=_pitch)
+
+    from .clean import DEFAULTS
+    k = sub.add_parser("clean", help="remove hum, clicks and hiss from an old recording (nothing is trimmed)")
+    k.add_argument("input", help="audio file (wav, flac, mp3; m4a etc. with FFmpeg)")
+    k.add_argument("--audition", action="store_true",
+                   help="write an HTML page to try the settings by ear on a clip, instead of cleaning")
+    k.add_argument("--start", help=f"audition clip start ({time_help}; default: a third of the way in)")
+    k.add_argument("--length", type=float, default=30.0, help="audition clip length in seconds (default 30)")
+    k.add_argument("--hum", type=float, default=DEFAULTS["hum"], help=f"hum removal 0..1 (default {DEFAULTS['hum']})")
+    k.add_argument("--clicks", type=int, default=DEFAULTS["clicks"],
+                   help=f"click removal level 0 (off) to 5 (most sensitive) (default {DEFAULTS['clicks']})")
+    k.add_argument("--hiss", type=float, default=DEFAULTS["hiss"], help=f"hiss reduction 0..1 (default {DEFAULTS['hiss']})")
+    k.add_argument("--no-removed", action="store_true", help="don't write the removed-part file")
+    k.add_argument("--title", help="audition page title (default: file name)")
+    k.add_argument("-o", "--output", help="output file (default: <input>_clean.flac or <input>_clean_audition.html)")
+    k.set_defaults(func=_clean)
 
     args = p.parse_args(argv)
     args.func(args)

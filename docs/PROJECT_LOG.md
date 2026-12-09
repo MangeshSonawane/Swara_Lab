@@ -113,6 +113,10 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 ### Before public release
 - ☐ T-018 Resolve the pylibrb licence question (GPLv2-only vs GPL-3.0 project). See docs/DEPENDENCIES.md.
 
+- ◐ T-035 Clean-up of old recordings (`swaralab clean`): hum, clicks, hiss, each with a strength slider; audition page (cleaned / original / removed). v0.4.0 on branch feature/cleanup. Awaiting the user's listening test on 4 recordings.
+- 📌 T-036 **PINNED and shelved (user, 2026-12-09):** stem separation (part 4 of the restoration/archive plan). Start with single-artist recordings; return to it for duets and ensembles.
+- ☐ T-037 Archive format (recording.json per recording, timed events shown as pop-ups, supervised entry). User starts archiving once the clean-up tool is reasonably ready, and keeps original + cleaned copy so cleaned copies can be redone with later versions.
+
 ### Backlog (later)
 - Real-time preview while adjusting
 - Tanpura/shruti box generator at the chosen Sa
@@ -122,6 +126,13 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 ---
 
 ## 5. Log
+
+### 2026-12-09: Clean-up tool v0.4.0 (branch feature/cleanup)
+- Plan for the restoration/archive suite. User decisions: archive format may evolve (version number, tolerant reader, "extra" section, upgrade steps); a sensitivity slider per clean-up step, tried by ear on a clip; metadata supervised, not automatic; tabla/taal entered by hand now, tabla tool later; stem separation pinned and shelved (T-036); single-artist recordings first.
+- Test set from the user (4 MP3s, 48 kHz, 62-94 kbit/s, 19-56 min): Pannalal Ghosh Malkauns (band-limited to ~5 kHz, strong 50 Hz hum drifting 48.9-50.1 Hz), Sayeeduddin Dagar Ahir Bhairav 1986 (mono, broadband hiss to 14 kHz), Bade Ghulam Ali Khan 1956 live (mono, ~3-4 kHz bandwidth, heavy noise, SNR ~10 dB), Vilayat Khan Bhairavi (disc ticks, 60 Hz hum).
+- `swaralab clean`: hum = zero-phase notches 0.5 Hz wide at mains harmonics that stand out in 3/4 of the file's pieces, re-centred per 60 s block (hum drifts with tape speed); clicks = FFmpeg adeclick, level 1-5 = threshold 8/5/3/2/1.5; hiss = spectral gating, noise floor = bias-corrected 10th percentile per bin with a low envelope across +-100 Hz (so tanpura partials are not "noise"), gain floor -20 dB. Hum and hiss are linear in strength, so the audition page mixes precomputed parts with Web Audio gains; page output equals the CLI to -127 dB. Whole files run in 60 s blocks with 3 s context (seams < -60 dB); 19-min file in 76 s on 4 vCPU.
+- Hum frequency hints at playback speed: Ghosh 49.53 Hz (copy ~16 cents slow), Vilayat Khan 59.03 Hz (~28 cents slow). Only reported, nothing is changed.
+- Limits found: adeclick misses the faint broadband ticks on the Vilayat Khan copy at the default level; on Dagar, level 4+ treats the music as clicks (6700/min). A steady tanpura partial within ~0.5 Hz of a hum harmonic would be notched too (narrow, but possible). Not yet heard by a person: the user's listening test decides defaults.
 
 ### 2026-12-09: Pitch curve merged (v0.3.0)
 - User checked `swaralab pitch` on their recordings: works satisfactorily for now; will iterate as they get familiar with it. `feature/pitch-curve` merged into `main` (--no-ff) with the user's OK.

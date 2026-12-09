@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · clean-up audition</title>
+<style>
+  :root { --bg:#fbfaf7; --ink:#1d1d1b; --quiet:#6b6a66; --line:#dcd9d2; --accent:#c2571a; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1b1a; --ink:#ecebe7; --quiet:#a3a19b; --line:#3a3936; --card:#242422; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:720px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:19px; margin:0 0 2px; }
+  .sub { color:var(--quiet); font-size:13px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .row { display:flex; align-items:center; gap:10px; margin:6px 0; }
+  button { font:inherit; padding:7px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; min-width:92px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; border-right:1px solid var(--line); }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .step { padding:10px 0; border-top:1px solid var(--line); }
+  .step:first-of-type { border-top:0; }
+  .step .name { font-weight:600; }
+  .step .val { margin-left:auto; font-variant-numeric:tabular-nums; }
+  .note { color:var(--quiet); font-size:13px; }
+  .time { font-variant-numeric:tabular-nums; color:var(--quiet); font-size:13px; min-width:92px; text-align:right; }
+  code, pre { font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  pre { white-space:pre-wrap; word-break:break-all; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; margin:8px 0; }
+  label { user-select:none; }
+  .disabled { opacity:.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <div class="sub" id="sub"></div>
+
+  <div class="card">
+    <div class="row">
+      <button class="primary" id="play" disabled>Loading…</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1">
+      <span class="time" id="time">0:00 / 0:00</span>
+    </div>
+    <div class="row" style="flex-wrap:wrap">
+      <span class="note">Listen to</span>
+      <div class="seg" id="mode">
+        <button data-m="clean" class="on">Cleaned</button>
+        <button data-m="orig">Original</button>
+        <button data-m="removed">Removed</button>
+      </div>
+      <label class="note"><input type="checkbox" id="loop" checked> loop</label>
+      <label class="note"><input type="checkbox" id="boost"> removed 4× louder</label>
+    </div>
+    <div class="note">Switching keeps the playback position. Keys: space = play/pause, 1/2/3 = cleaned/original/removed.</div>
+  </div>
+
+  <div class="card">
+    <div class="step" id="st-hum">
+      <div class="row"><span class="name">Hum</span><span class="val" id="v-hum"></span></div>
+      <input type="range" id="s-hum" min="0" max="100" step="5">
+      <div class="note" id="n-hum"></div>
+    </div>
+    <div class="step" id="st-clicks">
+      <div class="row"><span class="name">Clicks and crackle</span><span class="val" id="v-clicks"></span></div>
+      <input type="range" id="s-clicks" min="0" max="5" step="1">
+      <div class="note" id="n-clicks"></div>
+    </div>
+    <div class="step" id="st-hiss">
+      <div class="row"><span class="name">Hiss</span><span class="val" id="v-hiss"></span></div>
+      <input type="range" id="s-hiss" min="0" max="100" step="5">
+      <div class="note" id="n-hiss">Reduces the steady noise floor learned from the whole recording. 100 % = up to −20 dB, never silence. Too much can dull the tanpura or make the sound “watery”.</div>
+    </div>
+    <div class="row"><button id="reset">Back to defaults</button><span class="note" id="removedLevel"></span></div>
+  </div>
+
+  <div class="card">
+    <div class="name" style="font-weight:600">Apply to the whole recording</div>
+    <div class="note">Run this in the folder that holds the recording, with Swara Lab installed. It writes the cleaned file, the removed part, and a settings file next to the original. The original is not changed.</div>
+    <pre id="cmd"></pre>
+    <button id="copy">Copy command</button> <span class="note" id="copied"></span>
+  </div>
+  <div class="note" id="info"></div>
+</main>
+<script>
+const D = __DATA__;
+const $ = id => document.getElementById(id);
+const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; };
+
+$('title').textContent = D.title;
+$('sub').textContent = `Clip ${fmt(D.clip_start)}–${fmt(D.clip_end)} of ${fmt(D.duration)} · ${D.sr / 1000} kHz · ${D.channels === 1 ? 'mono' : 'stereo'} · Swara Lab ${D.version}`;
+$('info').textContent = D.info.join('  ');
+
+// ---- settings state
+const S = { hum: D.defaults.hum, clicks: D.defaults.clicks, hiss: D.defaults.hiss };
+let mode = 'clean';
+
+function describe() {
+  $('v-hum').textContent = D.hum.harmonics.length ? `${Math.round(S.hum * 100)} %` : 'none found';
+  $('v-clicks').textContent = S.clicks === 0 ? 'off' : `level ${S.clicks} of 5`;
+  $('v-hiss').textContent = `${Math.round(S.hiss * 100)} %`;
+  const ev = S.clicks ? D.click_events[S.clicks] : 0;
+  $('n-clicks').textContent = (S.clicks ? `${ev} repair${ev === 1 ? '' : 's'} per minute in this clip. ` : '') +
+    'Higher levels also catch sharp plucks and tabla strokes: listen to “Removed”.';
+  $('s-hum').value = Math.round(S.hum * 100); $('s-clicks').value = S.clicks; $('s-hiss').value = Math.round(S.hiss * 100);
+  const q = s => /[\s"'&]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s;
+  $('cmd').textContent = `swaralab clean ${q(D.input)} --hum ${+S.hum.toFixed(2)} --clicks ${S.clicks} --hiss ${+S.hiss.toFixed(2)}`;
+}
+if (D.hum.harmonics.length) {
+  $('n-hum').textContent = `${D.hum.mains_hz} Hz mains hum (measured ${D.hum.f0} Hz), harmonics ${D.hum.harmonics.join(', ')}. Notches half a hertz wide; the music around them is kept.`;
+} else {
+  $('n-hum').textContent = 'No mains hum found in this recording.';
+  $('s-hum').disabled = true; $('st-hum').classList.add('disabled'); S.hum = 0;
+}
+
+// ---- audio
+let ctx, buffers = {}, gains = {}, sources = [], playing = false, startedAt = 0, offset = 0, master;
+const dur = D.clip_end - D.clip_start;
+
+function b64ToArrayBuffer(b64) {
+  const bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+  for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+  return u.buffer;
+}
+
+async function load() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: D.sr });
+  master = ctx.createGain(); master.connect(ctx.destination);
+  for (const [k, t] of Object.entries(D.tracks)) {
+    buffers[k] = await ctx.decodeAudioData(b64ToArrayBuffer(t.flac));
+    gains[k] = ctx.createGain(); gains[k].connect(master);
+  }
+  $('play').disabled = false; $('play').textContent = 'Play';
+  applyGains();
+}
+
+function applyGains() {
+  // output = sign_o * original - sum(strength * removed_component); "removed" = original - cleaned
+  const boost = mode === 'removed' && $('boost').checked ? 4 : 1;
+  const sgn = mode === 'removed' ? -1 : 1;           // removed = -(cleaned - original)
+  const on = mode !== 'orig';
+  const set = (k, g) => { if (gains[k]) gains[k].gain.setTargetAtTime(g * (D.tracks[k].scale || 1), ctx.currentTime, 0.01); };
+  set('orig', mode === 'removed' ? 0 : 1);
+  set('hum', on ? -sgn * S.hum * boost : 0);
+  for (let lv = 1; lv <= 5; lv++) set('clicks' + lv, on && S.clicks === lv ? -sgn * boost : 0);
+  set('hiss', on ? -sgn * S.hiss * boost : 0);
+  describe();
+}
+
+function stopSources() { for (const s of sources) { try { s.stop(); } catch (e) {} } sources = []; }
+function play(from) {
+  stopSources();
+  offset = Math.min(Math.max(0, from), dur - 0.01);
+  const t0 = ctx.currentTime + 0.05;
+  for (const k of Object.keys(buffers)) {
+    const s = ctx.createBufferSource(); s.buffer = buffers[k]; s.connect(gains[k]);
+    s.start(t0, offset); sources.push(s);
+  }
+  startedAt = t0 - offset; playing = true; $('play').textContent = 'Pause';
+}
+function pause() { offset = position(); stopSources(); playing = false; $('play').textContent = 'Play'; }
+function position() { return playing ? Math.min(dur, ctx.currentTime - startedAt) : offset; }
+
+$('play').onclick = async () => { if (ctx.state === 'suspended') await ctx.resume(); playing ? pause() : play(offset >= dur - 0.05 ? 0 : offset); };
+$('seek').oninput = () => { const t = $('seek').value / 1000 * dur; playing ? play(t) : (offset = t); };
+setInterval(() => {
+  if (!ctx) return;
+  let t = position();
+  if (playing && t >= dur - 0.02) { if ($('loop').checked) play(0); else { pause(); offset = 0; } t = position(); }
+  $('time').textContent = `${fmt(D.clip_start + t)} / ${fmt(D.clip_end)}`;
+  if (document.activeElement !== $('seek')) $('seek').value = Math.round(t / dur * 1000);
+}, 100);
+
+function setMode(m) { mode = m; for (const b of $('mode').children) b.classList.toggle('on', b.dataset.m === m); applyGains(); }
+for (const b of $('mode').children) b.onclick = () => setMode(b.dataset.m);
+$('boost').onchange = applyGains;
+$('s-hum').oninput = () => { S.hum = $('s-hum').value / 100; applyGains(); };
+$('s-clicks').oninput = () => { S.clicks = +$('s-clicks').value; applyGains(); };
+$('s-hiss').oninput = () => { S.hiss = $('s-hiss').value / 100; applyGains(); };
+$('reset').onclick = () => { Object.assign(S, D.defaults); if (!D.hum.harmonics.length) S.hum = 0; applyGains(); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('cmd').textContent); $('copied').textContent = 'Copied.'; } catch (e) { $('copied').textContent = 'Select the text and copy it.'; } };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  if (e.key === '1') setMode('clean'); if (e.key === '2') setMode('orig'); if (e.key === '3') setMode('removed');
+});
+describe();
+load().catch(e => { $('play').textContent = 'Audio failed'; $('info').textContent = 'Could not decode the audio in this browser: ' + e; });
+</script>
+</body>
+</html>
