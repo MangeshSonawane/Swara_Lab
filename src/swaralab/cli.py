@@ -2,6 +2,7 @@
 
   swaralab sa INPUT [--start T] [--end T] [--method auto|essentia|spectral]
   swaralab shift INPUT --to D#3 [--from C#3 | --from auto] [--start T] [--end T] [--trim] [-o OUTPUT]
+  swaralab pitch INPUT [--sa E3+12] [--swaras durga | "S R m P D"] [--start T] [--end T] [-o OUT.html]
 
 Times (T) are seconds or m:ss / h:mm:ss, e.g. 90, 1:30, 1:02:03.
 """
@@ -142,6 +143,84 @@ def _shift(args: argparse.Namespace) -> None:
     print(f"Wrote {out}")
 
 
+def _pitch(args: argparse.Namespace) -> None:
+    from . import swar
+    from .pitch import TRACKERS, available_tracker, track
+    from .plot import build_html
+    from .segments import analyse, fmt_time
+
+    audio, sr = _load(args.input)
+    duration = len(audio) / sr
+    start, end = _time(args.start), _time(args.end)
+    a = max(0.0, start or 0.0)
+    b = min(duration, end if end is not None else duration)
+    info: list[str] = []
+
+    analysis = None
+    if args.sa is None or not args.keep_talk:
+        analysis = analyse(audio, sr, start=start, end=end)
+    import re
+    sa_given_octave = args.sa is not None and not re.fullmatch(
+        r"\s*[A-Ga-g][#bB]?\s*([+-]\d+(\.\d+)?)?\s*", args.sa)  # a note without octave: place it
+    if args.sa is not None:
+        sa_hz = parse_pitch(args.sa)
+    else:
+        est = analysis.estimate
+        _, ok = _confidence_lines(est, analysis)
+        sa_hz = est.hz
+        if not ok:
+            print(f"Warning: Sa is uncertain (best guess {est.note}). The plot uses it anyway; "
+                  f"check it, and pass --sa if it is wrong.")
+            info.append("Sa uncertain: check it, or pass --sa")
+
+    shaded: list[tuple[float, float, str]] = []
+    if analysis is not None and not args.keep_talk:
+        if analysis.music_start - a > 1.0:
+            shaded.append((a, analysis.music_start, "no music (talk?)"))
+        if b - analysis.music_end > 1.0:
+            shaded.append((analysis.music_end, b, "no music (applause/talk?)"))
+
+    method = args.tracker if args.tracker != "auto" else available_tracker()
+    print(f"Tracking pitch with {method} ...", flush=True)
+    x = audio[int(a * sr):int(b * sr)]
+    tr = track(x, sr, method=method, device=args.device, offset=a, voicing=args.voicing)
+    for s0, s1, _ in shaded:
+        tr.hz[(tr.times >= s0) & (tr.times < s1)] = np.nan
+
+    if sa_given_octave:
+        pass
+    elif args.sa_octave is not None:
+        sa_hz = swar.fold_sa(sa_hz, args.sa_octave)
+    else:
+        sa_hz, octv = swar.place_sa(sa_hz, tr.hz)
+        info.append(f"madhya Sa placed in octave {octv} to fit the melody (--sa-octave to change)")
+    print(swar.sa_title(sa_hz))
+
+    if args.swaras:
+        swaras, source = swar.parse_swaras(args.swaras), "given"
+    else:
+        inf = swar.infer_swaras(swar.cents_above(tr.hz, sa_hz), args.tuning)
+        swaras, source = inf["swaras"], "inferred"
+    print("Swaras: " + " ".join(swar.ROMAN[i] for i in swaras) + f" ({source})")
+
+    out = Path(args.output) if args.output else Path(args.input).with_name(Path(args.input).stem + "_pitch.html")
+    title = args.title or Path(args.input).stem
+    if args.csv:
+        csv = out.with_suffix(".csv")
+        c = swar.cents_above(tr.hz, sa_hz)
+        with open(csv, "w", encoding="utf-8") as f:
+            f.write("time_s,hz,cents_above_sa,swar,confidence\n")
+            for t, h, ci, lab, cf in zip(tr.times, tr.hz, c, swar.nearest_labels(c, args.tuning), tr.confidence):
+                f.write(f"{t:.2f},{'' if not np.isfinite(h) else f'{h:.2f}'},"
+                        f"{'' if not np.isfinite(ci) else f'{ci:.1f}'},{lab},{cf:.3f}\n")
+        print(f"Wrote {csv}")
+    build_html(tr, sa_hz, args.input, out, title=title, tuning=args.tuning, script=args.script,
+               swaras=swaras, swaras_source=source, shaded=shaded, embed_audio=args.embed_audio, info=info)
+    voiced = float(np.isfinite(tr.hz).mean()) if len(tr.hz) else 0.0
+    print(f"Analysed {fmt_time(a)}–{fmt_time(b)}; pitch found in {100 * voiced:.0f}% of frames.")
+    print(f"Wrote {out}" + ("" if args.embed_audio else "  (keep it next to the audio file, or use --embed-audio)"))
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="swaralab", description="Swara Lab tools")
     p.add_argument("--version", action="version", version=__version__)
@@ -174,6 +253,32 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--formants", action="store_true",
                    help="preserve formants (recommended for vocals; rubberband only)")
     s.set_defaults(func=_shift)
+
+    from .pitch import TRACKERS
+    c = sub.add_parser("pitch", help="draw the pitch curve on a swar axis (interactive HTML with audio)")
+    c.add_argument("input", help="audio file (wav, flac, ogg, mp3)")
+    c.add_argument("--sa", help="Sa, e.g. E3, C#3+12, 164.8. Omit to detect it")
+    c.add_argument("--sa-octave", type=int, default=None,
+                   help="octave of madhya Sa, e.g. 3 for E3. Default: the octave that puts most "
+                        "of the melody in madhya saptak")
+    c.add_argument("--swaras", help="raga swaras to emphasise: a raga name (e.g. durga) or "
+                                    "'S R m P D'. Omit to infer them from the recording")
+    c.add_argument("--tuning", choices=("just", "equal"), default="just", help="gridline positions")
+    c.add_argument("--script", choices=("roman", "devanagari"), default="roman", help="swar names")
+    c.add_argument("--tracker", choices=("auto",) + TRACKERS, default="auto", help="pitch tracker")
+    c.add_argument("--voicing", type=float, default=None,
+                   help="melodia only: how readily notes count as melody (default 1.4; "
+                        "lower = fewer accompaniment notes but more gaps)")
+    c.add_argument("--device", help="cpu or cuda (default: cuda if available)")
+    c.add_argument("--start", help=f"from this time ({time_help})")
+    c.add_argument("--end", help=f"up to this time ({time_help})")
+    c.add_argument("--keep-talk", action="store_true",
+                   help="don't hide the curve where no music is detected at the start/end")
+    c.add_argument("--embed-audio", action="store_true", help="put the audio inside the HTML file")
+    c.add_argument("--csv", action="store_true", help="also write the curve as CSV")
+    c.add_argument("--title", help="page title (default: file name)")
+    c.add_argument("-o", "--output", help="output HTML (default: <input>_pitch.html)")
+    c.set_defaults(func=_pitch)
 
     args = p.parse_args(argv)
     args.func(args)

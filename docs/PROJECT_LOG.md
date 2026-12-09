@@ -61,6 +61,9 @@ when one changes, mark it **Superseded** and link the decision that replaced it.
 | D-014 | 2026-12-08 | **Sa detection = two methods + cross-check.** (a) Essentia TonicIndianArtMusic (optional, AGPL); (b) numpy-only harmonic-sum "spectral" method. Both are refined to ~1 cent on the long-term average spectrum. If they disagree on the note, `shift` refuses to guess and asks for `--from`. Octave is ignored (conversion folds octaves). | Accepted | Synthetic tests: Essentia once mistook low Pa for Sa; spectral was right. Spectral is untested on real recordings and could share blind spots with the synthetic signals I designed. A cross-check plus refusing to guess avoids silently converting to the wrong key. The spectral method also keeps an AGPL-free, Android-friendly path open. |
 | D-015 | 2026-12-08 | **Sa detection by segment voting** (default for `sa` and auto `--from`). 30 s segments (hop 15 s); segments with a steady pitch (steadiness ≥ 5) vote for a note; the winner is refined on the agreeing segments only; Essentia cross-checks on the same audio. A second Sa holding ≥ 25 % of the steady weight is flagged "mixed", and `shift` refuses. Manual `--start/--end` restrict the analysis. Extends D-014. | Accepted | Handles announcements, applause and tuning anywhere in a file without a TensorFlow speech classifier. Gives a vote-based confidence and a timeline. Catches files with two pieces in different keys. Steadiness threshold calibrated on synthetic signals only: speech ≤ 3.6, music ≥ 12.8. |
 | D-016 | 2026-12-08 | **`--trim` cuts only the start and end**, to where steady Sa first and last appears (±1 s margin, 0.3 s fades). Talk in the middle is reported, never cut. `--start/--end` override the automatic boundaries. | Accepted | Cutting inside a performance risks damaging the music. Erring on the side of keeping a second of talk rather than losing the first phrase. |
+| D-017 | 2026-12-08 | **Pitch curve: Melodia is the default tracker** (Essentia PredominantPitchMelodia, 10 ms hop). RMVPE, CREPE, FCPE and pYIN stay selectable with `--tracker`. Stem separation is out of scope for now (single source). | Accepted (provisional) | Only tracker that held the flute line on a real full performance (Nat Bhairav, flute + santoor + tabla). RMVPE is untested: its model host is unreachable from the cloud sandbox; re-test on the user's GPU machine (T-031). |
+| D-018 | 2026-12-08 | **Swar axis = cents above Sa**, gridlines at just-intonation positions by default (switch to equal tempered). Roman sargam by default (lower case = komal and shuddh Ma; dot above taar, two for ati-taar; dot below mandra, two for ati-mandra); Devanagari optional. Raga swaras inferred from where the melody holds notes (within 25 c, at least 3.5 % of voiced time), or given with `--swaras`/a raga name. | Accepted | User's choices (2026-12-08). Inference needs no raga identification. |
+| D-019 | 2026-12-08 | **Madhya Sa octave is placed to fit the melody** (the octave that holds most of it, from Ni below Sa), unless `--sa` gives an octave or `--sa-octave` is set. | Proposed — awaiting user OK | The user said E3 for their E bansuri, but Sa detection ignores octave, and on Nat Bhairav a fixed octave 3 put the whole flute line in taar saptak. |
 | D-010 | 2026-12-08 | Run heavy research tools (deep-learning pitch/tonic models, full Essentia, compIAM) on desktop only. The Android app ships only lightweight processing. | Proposed | These tools rely on TensorFlow/PyTorch/numba builds that are impractical on phones |
 | D-006 | 2026-12-08 | Phase 1 takes the source Sa from the user (manual entry or tap-tune), with an automatic estimate shown as a hint. Full automatic tonic detection (e.g. Essentia TonicIndianArtMusic) comes in a later phase. | Accepted | Gets a working tool sooner. Detection licensing and accuracy can be evaluated separately. |
 | D-007 | 2026-12-08 | Repo layout: a monorepo with `/core` (C++, CMake), `/app` (Flutter), `/research` (Python), `/docs`, and `.github/workflows` (CI builds for Windows and Android). | Accepted | Keeps everything versioned together |
@@ -88,6 +91,11 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 - ◐ T-025 Validate Sa detection on real recordings: user's files (with T-022) and, if obtainable, the CompMusic Indian Art Music Tonic dataset annotations. Results table in the log; 1 real recording so far.
 - ☐ T-027 Essentia mistakes low Pa (or another note) for Sa on some longer synthetic pieces even with no speech: 2 of 5 in a 2026-12-08 test (2-5 min, with and without drone). The cross-check caught both (refusal, not a wrong key). Check whether this happens on real recordings before acting.
 - ☐ T-028 Speech-only file (no music): every segment is unsteady, so `analyse` falls back to a whole-file estimate. With Essentia the methods disagree and `shift` refuses, but the timeline labels the speech "Sa …"; without Essentia, `shift` would convert using a meaningless Sa. Should report "no steady pitch" and refuse instead. Needs user OK (behaviour change).
+- ☐ T-029 Segment voting can pick Pa as Sa (real recording: Nat Bhairav, flute + santoor), and the "two pieces / mixed Sa" warning then fires on Sa vs Pa of one piece. Possible fix, not built (user: keep it simple for now): when the top candidates are a 4th/5th apart, choose the one under which the melody's note histogram fits a plausible scale, and don't call Sa/Pa "mixed". Revisit if more real recordings show it.
+
+- ☑ T-030 Pitch curve view (`swaralab pitch`): interactive HTML with synced audio, swar axis, single source (v0.3.0) — merged to `main` 2026-12-09 after user review
+- ☐ T-031 Test RMVPE (`--tracker rmvpe`, needs `pip install rmvpe-onnx`) on the user's GPU machine against Melodia on real recordings.
+- ☐ T-032 Per-stem curves (stem separation), later phase.
 
 ### Phase 2: Research spike (Jupyter, runs alongside Phase 1)
 - ☐ T-004 Test clip set: vocal, flute, violin, sitar; some with harmonium/tabla. 20–60 s each, source Sa known.
@@ -114,6 +122,46 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 ---
 
 ## 5. Log
+
+### 2026-12-09: Pitch curve merged (v0.3.0)
+- User checked `swaralab pitch` on their recordings: works satisfactorily for now; will iterate as they get familiar with it. `feature/pitch-curve` merged into `main` (--no-ff) with the user's OK.
+
+### 2026-12-08: Fix: held Pa missing from the pitch curve (feature/pitch-curve)
+- User saw no curve while the flute held Pa on the Raag Durga recording; Sa was fine.
+- Cause: Melodia's voicing filter (Essentia default `voicingTolerance` 0.2) throws away whole pitch contours judged too weak. Reproduced on a clean synthetic flute with no drone: a 6 s Pa right after a 6 s Sa was dropped completely. Not caused by our cleanup.
+- Fix: `voicingTolerance` 1.4 by default (`--voicing` to change). Synthetic mixes: no change in false alarms (0.00) or accuracy. Raag Durga (11:52): pitch found in 78 % of frames (was 72 %); 22 s of held notes recovered, mostly Pa and Re (e.g. 3:29.8–3:34.5 Pa), almost all on raga swaras.
+- Regression test added (held Pa after held Sa, with and without drone).
+
+### 2026-12-08: Pitch curve view, first version (branch feature/pitch-curve, local)
+- User asked for the pitch as a curve: time on x, swar relative to Sa on y, Sa labelled as note+cents and Hz. Analysis first (doc linked in T-032), then: single source only, no stem separation for now.
+- Built `swaralab pitch`: tracker → cleanup (silence gate, octave-slip folding, 50 ms blip removal, 3-frame median; gaps stay gaps) → cents above Sa → one self-contained HTML page (Plotly) with the audio, a playhead that follows playback, click-to-seek, 10 s/30 s/1 min/all windows, Hz on the right axis, just/equal and Roman/Devanagari switches. Talk before/after the music (from segment voting) is shaded and the curve hidden there. `--csv` writes the curve.
+- Tracker spike (`research/pitch_spike.py`, synthetic mixes with a known lead pitch; 30 s × 2 seeds):
+
+| Condition | Tracker | Pitch accuracy (±50 c) | Voicing false alarm | Median error | s per audio min (CPU) |
+| --- | --- | --- | --- | --- | --- |
+| full mix | melodia | 1.00 | 0.00 | 2.6 c | 0.4 |
+| full mix | pyin | 0.98 | 0.01 | 3.1 c | 2.4 |
+| full mix | crepe (tiny) | 1.00 | 0.43 | 6.2 c | 4.4 |
+| full mix | fcpe | 0.97 | 1.00 | 2.9 c | 0.7 |
+| full mix, loud tabla | melodia | 1.00 | 0.00 | 2.7 c | 0.5 |
+| full mix, loud tabla | pyin | 0.77 | 0.01 | 3.3 c | 2.4 |
+
+  The synthetic mixes are easier than real ones (the lead dominates), so the real recording decided.
+- Real recording, Nat Bhairav (Hariprasad Chaurasia, 6:27, flute with santoor and mohan veena, talk at the start), Sa C#3 −7c given by hand (auto Sa favoured Pa, see the other thread):
+  - Melodia: 12 s, pitch in 64 % of frames, follows the flute line; inferred swaras S R G m P d N = Nat Bhairav exactly.
+  - FCPE: 13 s, 89 % "voiced" but jumps constantly between the flute and low drone/santoor notes.
+  - CREPE (tiny, CPU): 40 s, 37 %, on pitch but in fragments. pYIN: 7 %, unusable on a mix.
+  - RMVPE: not tested; its model download (Hugging Face) is blocked from the cloud sandbox (T-031).
+- Fixed a parsing bug on the way: `C#-7` was read as octave −7; it now means C# minus 7 cents (affects `shift --from` too).
+- Tests: 59 pass (15 new, including a 15-minute stereo file end to end in about 2 minutes).
+- User: this piece is a hard test (santoor and mohan veena as well as the flute); next check on the Raag Durga bansuri recording.
+- **Next:** Durga check; decide D-019 (Sa octave); then push/merge on the user's OK.
+
+### 2026-12-08: Real-recording test: Nat Bhairav (Chaurasia), Sa vs Pa confusion
+- 6:27 MP3, flute + santoor, ~6 s of talk at the start (user). v0.2.0 `sa`: UNCERTAIN, main guess G#2 −4c, "also ~C#3 −8c", flagged as possibly two pieces. Essentia alone: C#3 −7c; spectral alone: G#2.
+- Melody note histogram (pYIN): C# 24%, F# 21%, G# 15%, F 11%, D# 10%, A 5%, C 3%. On C#: S R G M P d N = Nat Bhairav. On G#: doesn't fit. So true Sa = C# −7c; the voting picked Pa.
+- Outcome: refusal, not a wrong conversion. `--trim` kept 0:06–6:21, matching the ~6 s of talk. `--from C#3-7 --to D#3` gave +207 c.
+- Logged as T-029 with a possible fix; user chose to log only and keep things simple for now.
 
 ### 2026-12-08: Extra tests for v0.2.0 (applause, full length)
 - Added at the user's request, straight to `main` (one-off exception to rule 10, since they extend the already-merged v0.2.0 feature).
@@ -146,6 +194,7 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 | Recording | Expected Sa | Detected (auto) | Methods agree | Notes |
 |---|---|---|---|---|
 | Raag Durga, bansuri, matta taal (HPC), MP3 ~13 min | E (user) | E3 −1.3c | yes | |
+| Nat Bhairav, Hariprasad Chaurasia, flute + santoor, MP3 6:27, ~6 s talk at start | C# −7c (note histogram, see 2026-12-08 entry) | UNCERTAIN: main G#2 −4c (Pa), "also ~C#3" | no (Essentia C#3 −7c, spectral G#2) | v0.2.0, segment voting. Refused (safe). False "two pieces" flag. `--trim` start 0:06 correct. T-029 |
 | Same, converted with `--from E3 --to D#3` | D#3 −1.3c | D#3 −1.2c | yes | gap −99.9c vs −100c intended: conversion and detection consistent |
 - Silenced Essentia's startup INFO line.
 

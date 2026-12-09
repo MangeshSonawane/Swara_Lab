@@ -59,6 +59,24 @@ How detection works:
 - **Octave.** The reported octave can be off by one. Conversion is unaffected, because it works on the note.
 - **Single-method mode.** `--method essentia` or `--method spectral` runs a single method over the whole window, for comparison.
 
+### Pitch curve
+
+```bash
+pip install -e ".[pitch]"                       # Essentia + Plotly
+swaralab pitch concert.mp3                      # writes concert_pitch.html next to the audio
+swaralab pitch concert.mp3 --sa C#-7 --swaras "nat bhairav" --embed-audio
+swaralab pitch concert.mp3 --start 2:00 --end 4:00 --tuning equal --script devanagari --csv
+```
+
+Open the HTML in a browser: press play and a cursor follows the curve; click to jump; drag to pan, scroll to zoom.
+
+- **Y axis:** cents above Sa, labelled with sargam (dot above = taar, dot below = mandra); Hz on the right. Gridlines at just-intonation positions (switch to equal tempered in the page).
+- **Sa:** detected as for `sa`, or `--sa`. A note without an octave (`C#-7`) is placed in the octave that puts most of the melody in madhya saptak; `--sa-octave 3` fixes it.
+- **Raga swaras:** inferred from where the melody holds notes, or given with `--swaras` (a raga name or `"S R m P D"`).
+- **Talk** before and after the music is shaded and the curve hidden there (`--keep-talk` to show it).
+- **Trackers:** `--tracker melodia` (default), `rmvpe`, `crepe`, `fcpe`, `pyin`. The extras need `pip install -e ".[trackers]"`.
+- The HTML refers to the audio file by a relative path; keep them together, or use `--embed-audio`.
+
 ## Repository layout
 
 | Path | Contents |

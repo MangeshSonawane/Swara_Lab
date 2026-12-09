@@ -24,7 +24,7 @@ def parse_pitch(text: str, default_octave: int = 3) -> float:
         return float(t)
     except ValueError:
         pass
-    m = re.fullmatch(r"([A-G][#B]?)(-?\d)?([+-]\d+(?:\.\d+)?)?", t)
+    m = re.fullmatch(r"([A-G][#B]?)(\d)?([+-]\d+(?:\.\d+)?)?", t)
     if not m or m.group(1) not in _NOTE_INDEX:
         raise ValueError(f"Can't read pitch {text!r}; use e.g. 'D#3', 'E', '155.6' or 'C#3+20'")
     octave = int(m.group(2)) if m.group(2) else default_octave

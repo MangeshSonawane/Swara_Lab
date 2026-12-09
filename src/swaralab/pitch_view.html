@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root { --ink:#1f2328; --muted:#6a737d; --line:#d0d7de; --accent:#c2410c; --curve:#1d4ed8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff; }
+  header { padding: 12px 18px 4px; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 600; }
+  .sa { font-size: 15px; color: var(--accent); font-weight: 600; }
+  .info { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 8px 18px; border-bottom: 1px solid var(--line); }
+  .bar audio { height: 34px; min-width: 320px; flex: 1 1 360px; max-width: 640px; }
+  .grp { display: flex; gap: 4px; align-items: center; }
+  .grp span.lbl { color: var(--muted); margin-right: 4px; }
+  button, select { font: inherit; padding: 3px 9px; border: 1px solid var(--line); background: #f6f8fa; border-radius: 6px; cursor: pointer; }
+  button.on { background: #ddf4ff; border-color: #54aeff; }
+  #wrap { position: relative; }
+  #plot { width: 100%; height: calc(100vh - 150px); min-height: 380px; }
+  #playhead { position: absolute; width: 2px; background: var(--accent); pointer-events: none; display: none; opacity: .85; }
+  #now { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 170px; }
+  .help { color: var(--muted); font-size: 12px; padding: 2px 18px 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="sa" id="satitle"></div>
+  <div class="info" id="info"></div>
+</header>
+<div class="bar">
+  <audio id="audio" controls preload="auto" src="__AUDIO_SRC__"></audio>
+  <div class="grp"><span class="lbl">Window</span>
+    <button data-w="10">10 s</button><button data-w="30">30 s</button><button data-w="60">1 min</button><button data-w="0">All</button>
+  </div>
+  <label class="grp"><input type="checkbox" id="follow" checked> Follow playback</label>
+  <div class="grp"><span class="lbl">Grid</span>
+    <select id="tuning"><option value="just">Just intonation</option><option value="equal">Equal tempered</option></select>
+  </div>
+  <div class="grp"><span class="lbl">Names</span>
+    <select id="script"><option value="roman">Roman</option><option value="devanagari">Devanagari</option></select>
+  </div>
+  <div class="grp"><span class="lbl">Lines</span>
+    <select id="lines"><option value="raga">Raga swaras</option><option value="all">All 12</option></select>
+  </div>
+  <div id="now"></div>
+</div>
+<div id="wrap"><div id="plot"></div><div id="playhead"></div></div>
+<div class="help">Click the plot to jump there. Drag to pan, scroll to zoom, double-click to reset. Space plays or pauses.</div>
+<script>/*PLOTLY*/</script>
+<script>
+"use strict";
+const D = /*DATA*/null;
+const audio = document.getElementById("audio");
+const gd = document.getElementById("plot");
+const head = document.getElementById("playhead");
+const state = { tuning: D.tuning, script: D.script, lines: "raga", follow: true, win: 30 };
+
+const N = D.cents.length;
+const X = new Float64Array(N), Y = new Array(N);
+let ymin = Infinity, ymax = -Infinity;
+const voicedVals = [];
+for (let i = 0; i < N; i++) {
+  X[i] = D.t0 + i * D.hop;
+  const c = D.cents[i];
+  Y[i] = (c === null) ? null : c;
+  if (c !== null) voicedVals.push(c);
+}
+voicedVals.sort((a, b) => a - b);
+const pct = p => voicedVals.length ? voicedVals[Math.min(voicedVals.length - 1, Math.floor(p * voicedVals.length))] : 0;
+ymin = Math.min(-100, pct(0.002) - 120);
+ymax = Math.max(1300, pct(0.998) + 120);
+
+function grid() { return D[state.tuning]; }
+function mark(o) {
+  if (o === 0) return "";
+  const n = Math.min(Math.abs(o), 2);
+  return o > 0 ? (n === 1 ? "̇" : "̈") : (n === 1 ? "̣" : "̤");
+}
+function name(i, o) { return D[state.script][i] + mark(o); }
+function nearest(c) {
+  const g = grid().concat([1200]);
+  let o = Math.floor(c / 1200), w = c - 1200 * o, best = 0;
+  for (let k = 1; k < g.length; k++) if (Math.abs(w - g[k]) < Math.abs(w - g[best])) best = k;
+  const off = w - g[best];
+  if (best === 12) { best = 0; o += 1; }
+  return name(best, o) + " " + (off >= 0 ? "+" : "−") + Math.abs(off).toFixed(0) + "c";
+}
+function fmtTime(t) {
+  const m = Math.floor(t / 60), s = t - 60 * m;
+  return m + ":" + (s < 10 ? "0" : "") + s.toFixed(2);
+}
+function customdata() {
+  const cd = new Array(N);
+  for (let i = 0; i < N; i++) {
+    const c = Y[i];
+    cd[i] = c === null ? null : [fmtTime(X[i]), (D.sa_hz * Math.pow(2, c / 1200)).toFixed(1), nearest(c), c.toFixed(0)];
+  }
+  return cd;
+}
+const SAPTAK = { "-2": "ati-mandra", "-1": "mandra", "0": "madhya", "1": "taar", "2": "ati-taar" };
+
+function axisAndShapes() {
+  const g = grid(), raga = new Set(D.swaras);
+  const o0 = Math.floor(ymin / 1200) - 1, o1 = Math.ceil(ymax / 1200) + 1;
+  const tickvals = [], ticktext = [], hzvals = [], hztext = [], shapes = [], ann = [];
+  for (let o = o0; o <= o1; o++) {
+    if (o % 2 !== 0) shapes.push({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: o * 1200, y1: (o + 1) * 1200,
+      fillcolor: "rgba(15,23,42,0.035)", line: { width: 0 }, layer: "below" });
+    if (SAPTAK[o] !== undefined) ann.push({ xref: "paper", x: 0.004, y: o * 1200 + 12, yanchor: "bottom", xanchor: "left",
+      text: SAPTAK[o], showarrow: false, font: { size: 11, color: "#8c959f" } });
+    for (let i = 0; i < 12; i++) {
+      const v = o * 1200 + g[i], inRaga = raga.has(i);
+      if (!inRaga && state.lines !== "all") continue;
+      tickvals.push(v);
+      ticktext.push(inRaga ? "<b>" + name(i, o) + "</b>" : "<span style='color:#a0a7b0'>" + name(i, o) + "</span>");
+      const hz = D.sa_hz * Math.pow(2, v / 1200);
+      hzvals.push(hz); hztext.push(hz >= 100 ? hz.toFixed(0) : hz.toFixed(1));
+      shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: v, y1: v, layer: "below",
+        line: i === 0 ? { color: "#57606a", width: 1.3 }
+             : inRaga ? { color: "#c3c9d0", width: 1 } : { color: "#e6e9ec", width: 1, dash: "dot" } });
+    }
+  }
+  for (const [a, b, txt] of D.shaded) {
+    shapes.push({ type: "rect", xref: "x", yref: "paper", x0: a, x1: b, y0: 0, y1: 1,
+      fillcolor: "rgba(140,149,159,0.16)", line: { width: 0 }, layer: "below" });
+    ann.push({ xref: "x", yref: "paper", x: (a + b) / 2, y: 0.99, yanchor: "top", text: txt, showarrow: false,
+      font: { size: 11, color: "#57606a" } });
+  }
+  return { tickvals, ticktext, hzvals, hztext, shapes, ann };
+}
+
+function hzRange(r) { return [Math.log10(D.sa_hz * Math.pow(2, r[0] / 1200)), Math.log10(D.sa_hz * Math.pow(2, r[1] / 1200))]; }
+
+function layoutFor(xr, yr) {
+  const a = axisAndShapes();
+  return {
+    margin: { l: 62, r: 64, t: 10, b: 42 },
+    dragmode: "pan", hovermode: "closest", showlegend: false,
+    xaxis: { title: { text: "time (m:ss)" }, range: xr, zeroline: false, showgrid: true, gridcolor: "#f0f2f4",
+             tickformat: "", ticks: "outside" },
+    yaxis: { title: { text: "swar (cents above Sa)", standoff: 6 }, range: yr, tickmode: "array",
+             tickvals: a.tickvals, ticktext: a.ticktext, showgrid: false, zeroline: false, fixedrange: false },
+    yaxis2: { overlaying: "y", side: "right", type: "log", range: hzRange(yr), tickmode: "array",
+              tickvals: a.hzvals, ticktext: a.hztext, showgrid: false, title: { text: "Hz", standoff: 4 },
+              fixedrange: true, tickfont: { color: "#8c959f", size: 11 } },
+    shapes: a.shapes, annotations: a.ann,
+  };
+}
+
+function timeTicks(xr) {
+  // m:ss ticks at a sensible step for the visible span
+  const span = xr[1] - xr[0];
+  const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+  const step = steps.find(s => span / s <= 12) || 1200;
+  const vals = [], txt = [];
+  for (let t = Math.ceil(xr[0] / step) * step; t <= xr[1]; t += step) {
+    vals.push(t);
+    const m = Math.floor(t / 60), s = t - 60 * m;
+    txt.push(m + ":" + (s < 10 ? "0" : "") + (step < 1 ? s.toFixed(1) : s.toFixed(0)));
+  }
+  return { "xaxis.tickmode": "array", "xaxis.tickvals": vals, "xaxis.ticktext": txt };
+}
+
+const trace = {
+  type: "scattergl", mode: "lines", x: X, y: Y, connectgaps: false,
+  line: { color: getComputedStyle(document.documentElement).getPropertyValue("--curve").trim() || "#1d4ed8", width: 1.6 },
+  customdata: customdata(),
+  hovertemplate: "%{customdata[0]}<br><b>%{customdata[2]}</b><br>%{customdata[1]} Hz · %{customdata[3]} c<extra></extra>",
+};
+const dummy = { type: "scatter", x: [], y: [], yaxis: "y2", hoverinfo: "skip" };
+
+const tEnd = D.t0 + N * D.hop;
+const startAt = D.shaded.length && D.shaded[0][0] <= D.t0 + 0.5 ? D.shaded[0][1] : D.t0;
+let xr0 = [startAt, Math.min(tEnd, startAt + state.win)];
+
+document.getElementById("title").textContent = D.title;
+document.getElementById("satitle").textContent = D.sa_title;
+document.getElementById("info").textContent =
+  [ "Tracker: " + D.method,
+    "Raga swaras (" + D.swaras_source + "): " + D.swaras.map(i => D.roman[i]).join(" ") ].concat(D.info).join("  ·  ");
+document.getElementById("tuning").value = state.tuning;
+document.getElementById("script").value = state.script;
+
+function withTicks(layout, xr) {
+  const t = timeTicks(xr);
+  Object.assign(layout.xaxis, { tickmode: "array", tickvals: t["xaxis.tickvals"], ticktext: t["xaxis.ticktext"] });
+  return layout;
+}
+Plotly.newPlot(gd, [trace, dummy], withTicks(layoutFor(xr0, [ymin, ymax]), xr0),
+  { responsive: true, scrollZoom: true, displaylogo: false, modeBarButtonsToRemove: ["select2d", "lasso2d"] });
+
+let syncing = false;
+gd.on("plotly_relayout", ev => {
+  if (syncing) return;
+  const upd = {};
+  const yr = gd._fullLayout.yaxis.range;
+  if (Object.keys(ev).some(k => k.startsWith("yaxis.") || k === "autosize")) upd["yaxis2.range"] = hzRange(yr);
+  if (Object.keys(ev).some(k => k.startsWith("xaxis.range") || k.startsWith("xaxis.autorange")))
+    Object.assign(upd, timeTicks(gd._fullLayout.xaxis.range));
+  if (Object.keys(upd).length) { syncing = true; Plotly.relayout(gd, upd).then(() => { syncing = false; }); }
+});
+
+function redrawGrid() {
+  const xr = gd._fullLayout.xaxis.range.slice(), yr = gd._fullLayout.yaxis.range.slice();
+  syncing = true;
+  Plotly.react(gd, [Object.assign({}, trace, { customdata: customdata() }), dummy],
+               withTicks(layoutFor(xr, yr), xr)).then(() => { syncing = false; });
+}
+document.getElementById("tuning").onchange = e => { state.tuning = e.target.value; redrawGrid(); };
+document.getElementById("script").onchange = e => { state.script = e.target.value; redrawGrid(); };
+document.getElementById("lines").onchange = e => { state.lines = e.target.value; redrawGrid(); };
+document.getElementById("follow").onchange = e => { state.follow = e.target.checked; };
+
+function setWindow(w, around) {
+  state.win = w;
+  document.querySelectorAll("button[data-w]").forEach(b => b.classList.toggle("on", +b.dataset.w === w));
+  const xr = w ? [Math.max(D.t0, around - 0.1 * w), 0] : [D.t0, tEnd];
+  if (w) xr[1] = xr[0] + w;
+  syncing = true;
+  Plotly.relayout(gd, Object.assign({ "xaxis.range": xr }, timeTicks(xr))).then(() => { syncing = false; });
+}
+document.querySelectorAll("button[data-w]").forEach(b => b.onclick = () => setWindow(+b.dataset.w, audio.currentTime || startAt));
+document.querySelectorAll("button[data-w]").forEach(b => b.classList.toggle("on", +b.dataset.w === state.win));
+
+// click to seek (ignore drags)
+let down = null;
+gd.addEventListener("mousedown", e => { down = [e.clientX, e.clientY]; }, true);
+gd.addEventListener("mouseup", e => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]);
+  down = null;
+  if (moved > 4) return;
+  const xa = gd._fullLayout.xaxis, ya = gd._fullLayout.yaxis, r = gd.getBoundingClientRect();
+  const px = e.clientX - r.left - xa._offset, py = e.clientY - r.top - ya._offset;
+  if (px < 0 || px > xa._length || py < 0 || py > ya._length) return;
+  audio.currentTime = Math.max(0, xa.p2l(px));
+}, true);
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") {
+    e.preventDefault(); audio.paused ? audio.play() : audio.pause();
+  }
+});
+
+// playhead
+let lastFollow = 0;
+function tick() {
+  const t = audio.currentTime, fl = gd._fullLayout;
+  if (fl && fl.xaxis) {
+    const xa = fl.xaxis, ya = fl.yaxis;
+    const px = xa._offset + xa.l2p(t);
+    const visible = px >= xa._offset && px <= xa._offset + xa._length;
+    head.style.display = visible ? "block" : "none";
+    head.style.left = (px - 1) + "px"; head.style.top = ya._offset + "px"; head.style.height = ya._length + "px";
+    const xr = xa.range, w = xr[1] - xr[0];
+    if (state.follow && !audio.paused && !syncing && (t > xr[1] - 0.05 * w || t < xr[0]) && performance.now() - lastFollow > 150) {
+      lastFollow = performance.now();
+      const nr = [t - 0.05 * w, t + 0.95 * w];
+      syncing = true;
+      Plotly.relayout(gd, Object.assign({ "xaxis.range": nr }, timeTicks(nr))).then(() => { syncing = false; });
+    }
+    const i = Math.round((t - D.t0) / D.hop);
+    const c = (i >= 0 && i < N) ? Y[i] : null;
+    document.getElementById("now").textContent = fmtTime(t) + (c === null ? "" : "   " + nearest(c));
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

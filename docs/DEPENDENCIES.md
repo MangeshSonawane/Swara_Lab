@@ -10,6 +10,11 @@ Every third-party component is listed here before it is added. The project licen
 | python-stretch (Signalsmith Stretch wrapper) | Alternative engine, for comparison | MIT | Optional. In tests it was off by 5–12 cents on pure tones with the default preset (see the log, 2026-12-08). |
 | scipy | Resampling, filtering (Sa detection) | BSD-3-Clause | In use |
 | essentia | Sa detection: TonicIndianArtMusic, used as a cross-check | AGPL-3.0 | **Optional** extra `[tonic]`. If it ships inside the app, the app must be AGPL-3.0. The numpy-only spectral method works without it. |
+| plotly | Pitch curve HTML view (plotly.js inlined in the page) | MIT | Optional extra `[pitch]` |
+| essentia (PredominantPitchMelodia) | Default pitch tracker for `swaralab pitch` | AGPL-3.0 | Optional extra `[pitch]`; same AGPL caveat as above |
+| rmvpe-onnx | RMVPE pitch tracker (ONNX Runtime) | MIT (package); model from RVC project, MIT | Optional extra `[trackers]`; downloads ~350 MB model on first use |
+| torchcrepe | CREPE pitch tracker | MIT | Optional extra `[trackers]`; pulls in PyTorch |
+| torchfcpe | FCPE pitch tracker (weights bundled) | MIT | Optional extra `[trackers]`; pulls in PyTorch |
 | pytest, jupyterlab, librosa, matplotlib | Development only | MIT / BSD / ISC / PSF-based | Not shipped |
 
 ## Candidates for later phases
