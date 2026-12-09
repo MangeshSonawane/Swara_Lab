@@ -96,6 +96,7 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 - ☑ T-030 Pitch curve view (`swaralab pitch`): interactive HTML with synced audio, swar axis, single source (v0.3.0) — merged to `main` 2026-12-09 after user review
 - ☐ T-031 Test RMVPE (`--tracker rmvpe`, needs `pip install rmvpe-onnx`) on the user's GPU machine against Melodia on real recordings.
 - ☐ T-032 Per-stem curves (stem separation), later phase.
+- ◐ T-033 Browser tool (one HTML page: upload MP3, Sa, shift, pitch curve; Android first). Feasibility done on branch feature/browser_tool (research/browser_tool/FEASIBILITY.md); approach decided (D-020, all JavaScript); awaiting phone test.
 
 ### Phase 2: Research spike (Jupyter, runs alongside Phase 1)
 - ☐ T-004 Test clip set: vocal, flute, violin, sitar; some with harmonium/tabla. 20–60 s each, source Sa known.
@@ -122,6 +123,17 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 ---
 
 ## 5. Log
+
+### 2026-12-09: Browser tool feasibility (branch feature/browser_tool, local)
+- User asked for a browser version of the CLI (upload MP3, Sa, shift, curve; all options clickable; Android, iOS later). Feasibility only, no implementation.
+- essentia.js 0.1.3 (AGPL) has TonicIndianArtMusic and PredominantPitchMelodia; rubberband-wasm 3.3.0 (GPL) has the R3 engine. Both give the CLI's results: Sa 138.01 Hz (C#3 -7c) on Nat Bhairav, Melodia curve bit-identical, R3 output within 62 dB SNR of pylibrb.
+- Speed in Chrome (cloud 4 vCPU, 6:27 file): Sa 7.5 s, curve 13.7 s, R3 stereo shift 48 s (native: 2.3 / 5.1 / 33 s). Peak 435 MB. Phone speed not measurable here (Chrome throttling skips workers).
+- Single-file test page can run embedded in another page, so the user can try it on the phone.
+- Gotcha: essentia.js TonicIndianArtMusic throws a bare number (C++ exception) if magnitudeThreshold is out of range; pass all positional args with Essentia's defaults.
+- Recommendation: all-JavaScript client (option A in FEASIBILITY.md); Pyodide (B) untested; Python server (C) as fallback.
+- Phone test 1 (Android 10, 8 GB, in-app browser): 21-min M4A Raag Durga (Haldipur): Sa D#3 +3c in 29.7 s, curve 54.6 s, no crash, heap 254 MB. Phone ~1.2x slower than the cloud test machine. Shift not run yet.
+- Phone test 2: 38-min M4A Raag Kedar (Pannalal Ghosh), full run incl. R3 shift: Sa E3 -37c in 81 s, curve 198 s, shift 570 s, no crash, but JS heap 2.8 GB. Test page v2 cuts shift memory (16-bit output from worker, progress lines).
+- **Decided D-020 (user, 2026-12-09):** build the browser tool as all JavaScript in the browser (option A).
 
 ### 2026-12-09: Pitch curve merged (v0.3.0)
 - User checked `swaralab pitch` on their recordings: works satisfactorily for now; will iterate as they get familiar with it. `feature/pitch-curve` merged into `main` (--no-ff) with the user's OK.
