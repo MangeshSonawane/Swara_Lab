@@ -60,11 +60,29 @@ def label(index: int, octave: int = 0, script: str = "roman") -> str:
         return name
     n = min(abs(octave), 2)
     mark = (_ABOVE if octave > 0 else _BELOW)[n]
-    if script == "roman":
+    if script == "roman" or octave > 0:
         return name + mark
-    # Devanagari: put the mark after the base consonant cluster, before vowel signs is
-    # fussy; appending is readable in practice.
-    return name + mark
+    return _devanagari_below(name, n)
+
+
+NUKTA = "\u093c"   # Devanagari dot below, drawn under the consonant by every Devanagari font
+TIVRA = "\u0951"
+
+
+def _devanagari_below(name: str, n: int) -> str:
+    """Mandra / ati-mandra mark for a Devanagari swara name.
+
+    A Latin dot below (U+0323) appended after the tivra line breaks the cluster
+    (fonts draw a dotted circle for mandra Ma). The Devanagari nukta goes straight after
+    the consonant and shapes cleanly in every font tested, komal line and vowel signs included.
+    Ati-mandra adds a Latin dot below at the end, except for tivra Ma, which takes a second nukta.
+    """
+    base = name[0] + NUKTA + name[1:]
+    if n == 1:
+        return base
+    if TIVRA in name:
+        return name[0] + NUKTA + NUKTA + name[1:]
+    return base + _BELOW[1]
 
 
 def nearest(cents: float, tuning: str = "just", script: str = "roman") -> tuple[str, float]:

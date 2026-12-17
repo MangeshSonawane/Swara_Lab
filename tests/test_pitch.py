@@ -33,6 +33,17 @@ def test_labels_and_octave_marks():
     assert [swar.nearest(c)[0] for c in (112, 316, 498, 590, 814, 996)] == ["r", "g", "m", "M", "d", "n"]
 
 
+def test_devanagari_octave_marks():
+    nk, dot_below = "\u093c", "\u0323"
+    assert swar.label(11, -1, "devanagari") == "न" + nk + "ि"            # mandra Ni: nukta before the vowel sign
+    assert swar.label(10, -1, "devanagari") == "न" + nk + "ि॒"           # mandra komal Ni keeps its komal line
+    assert swar.label(6, -1, "devanagari") == "म" + nk + "॑"             # mandra tivra Ma: no broken cluster
+    assert swar.label(0, -2, "devanagari") == "स" + nk + "ा" + dot_below  # ati-mandra Sa
+    assert swar.label(6, -2, "devanagari") == "म" + nk + nk + "॑"        # ati-mandra tivra Ma
+    assert swar.label(0, 1, "devanagari") == "सा\u0307"                  # taar unchanged: dot above at the end
+    assert swar.label(0, 0, "devanagari") == "सा"
+
+
 def test_just_and_equal_grids():
     assert round(swar.nearest(386)[1]) == 0                    # just G
     assert round(swar.nearest(386, tuning="equal")[1]) == -14  # 14 c flat of equal-tempered G
