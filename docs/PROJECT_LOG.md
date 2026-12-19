@@ -96,7 +96,9 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 - ☑ T-030 Pitch curve view (`swaralab pitch`): interactive HTML with synced audio, swar axis, single source (v0.3.0) — merged to `main` 2026-12-09 after user review
 - ☐ T-031 Test RMVPE (`--tracker rmvpe`, needs `pip install rmvpe-onnx`) on the user's GPU machine against Melodia on real recordings.
 - ☐ T-032 Per-stem curves (stem separation), later phase.
-- ◐ T-033 Browser tool (one HTML page: upload MP3, Sa, shift, pitch curve; Android first). Feasibility done on branch feature/browser_tool (research/browser_tool/FEASIBILITY.md); approach decided (D-020, all JavaScript); awaiting phone test.
+- 📌 T-035 **PINNED (future feature):** real-time or near-real-time pitch analysis (live pitch curve from the microphone).
+- 📌 T-034 **PINNED (future feature):** bandish notation: lay the note readout out by taal cycle and matra (needs beat / taal tracking).
+- ◐ T-033 Browser tool (one HTML page: upload MP3, Sa, shift, pitch curve; Android first). Feasibility done on branch feature/browser_tool (research/browser_tool/FEASIBILITY.md); approach decided (D-020, all JavaScript); phone tests passed; v1 in web/ tested by user (embedded test page + standalone file); awaiting merge OK.
 
 ### Phase 2: Research spike (Jupyter, runs alongside Phase 1)
 - ☐ T-004 Test clip set: vocal, flute, violin, sitar; some with harmonium/tabla. 20–60 s each, source Sa known.
@@ -123,6 +125,106 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 ---
 
 ## 5. Log
+
+### 2026-12-17: v15: Sa finder hears the tanpura
+- New tanpura (drone) detector in the Sa step: per frequency, the level that is there ALL the time (20th percentile over time); a drone leaves sharp peaks in it. User's test set: flute alone ≤ 11 dB and ≤ 2 peaks; tanpura ≥ 20 dB and 6 peaks (9 of 9 files right).
+- Drone Sa: the f0 (55–200 Hz) whose harmonics explain most drone peaks = the lowest string; its pitch class was right in 6 of 6 drone files.
+- Rule: with a drone, the steady segments that match the drone's Sa win (the spectral vote had picked the tanpura's Pa in 2 files). A strong Pa/Ma cluster is no longer reported as "more than one Sa". Without a drone, an Essentia pick a 4th/5th away is reported as medium confidence (Essentia picks Ma on solo flute).
+- Results (pitch class): before 6 of 9 right, 3 of 9 confident; after 9 of 9 right and confident. Cost +0.5 s on a 16-min file.
+- Note: JS Sa now differs from the Python CLI (sa.py) on drone files with a Pa-led vote; port later.
+
+### 2026-12-17: v14: Spectrum view
+- New **View** switch on the curve: Pitch curve or Spectrum (frequency vs time, loudness as colour, inferno colours). Same swar lines, swar names, Hz + Western axis and note line on top; the spectrum opens taller so the overtones above the melody show.
+- Worked out in the page from the decoded audio (nothing stored; the page grew ~9 KB). Whole recording at modest detail (4096-point window at 22.05 kHz, ≤40,000 columns, 20-cent rows); when the view is 30 s or less the visible stretch is redone sharper (10-cent rows) with the window chosen in Options: Sharp pitch (372 ms), Balanced (186 ms), Sharp timing (93 ms).
+- Options: Spectrum zoomed-in detail, Spectrum contrast (40/60/80 dB), Pitch curve on spectrum (cyan).
+- Durga bansuri (11:52) in headless Chromium: whole-recording spectrum 4.5 s, zoomed redo under 0.5 s, heap ~390 MB after curve + spectrum.
+
+### 2026-12-17: v12 and v13 source recovered
+- The v12 and v13 commits (grey "unsure pitch" line; Western note + Hz right axis; ⚙ Options menu; Hz shown first; light colour scheme on the curve card) were never pushed and were lost with an old work session. Only the built page swaralab_v13.html survived.
+- Rebuilt the source from that page: the worker and page template now build byte-identical to v13; the app script builds to the same size and structure (only minifier-chosen short names differ).
+- Lesson: keep a git bundle of unpushed work in the project files after each build.
+
+### 2026-12-16: pitch tracker tests (behind the v12 grey line)
+- Melodia's own rejected guesses (guessUnvoiced, confidence <= 0) add only ~2% of frames and none in the big gaps, so v12 adds a looser second pass (peakDistributionThreshold 1.5) for the grey line. Venkatesh Kumar vocal, first 2 min: gaps at 0:25 and 1:14 go from ~16% to 100% filled; the two passes agree within 50 c on 97.5% of shared frames. Curve time ~2x; step 4 "Unsure pitch (slower)" skips it.
+- Neural trackers, same clip (cloud CPU): pitch found in audible frames: Melodia 87%, + loose pass 93%, FCPE 95% (1.4 s), CREPE tiny 91% (13 s), CREPE full 93% (146 s). RMVPE not tested (weights only on Hugging Face, blocked).
+- FCPE in the browser: resampling, log-mel and decoder ported to JS, model via onnxruntime-web (wasm). Matches Python on 99% of frames; 8.4-min file in 47 s, ~170 MB memory; page would grow ~60-80 MB.
+- Raag Durga bansuri (11:52, Sa ~E3): Melodia 80%, + loose pass 88%, FCPE 93%, CREPE tiny 71%. Melodia leaves 67 gaps of 0.5 s or more (54 s); the grey line fills 57%, FCPE 85%. FCPE agrees with Melodia on 79%; where not, it mostly sits on Sa, often an octave low (tanpura).
+- Decisions (user): FCPE not added to the page; keep Melodia + grey line. Don't use Nat Bhairav (several instruments) for testing unless that's the use case. Test set to come from the user: Yaman flute D# and E, each with and without tanpura; Yaman vocal with and without tanpura; Bhairavi flute with and without tanpura; optional one with tabla (iTabla Pro through a speaker is fine).
+- The original v12/v13 source commits (same behaviour as the recovered source, different names and formatting) are kept as a git bundle: browser-tool/v12-v13-original-source.bundle in the project files.
+
+### 2026-12-16: v11: playhead in sync on MP3 originals
+- User: on the Venkatesh Kumar MP3 the curve's line trails the audio by a few seconds. Cause: the file is variable-bitrate MP3 (frames 96-288 bytes, Xing header, 48 kHz, ~77 kbps). Browsers seek such files only approximately (Xing table) but report the requested time, so after a tap-to-jump or A-B loop the sound and the line disagree. The curve itself is right (it comes from the fully decoded audio).
+- Measured by cross-correlating what the player outputs with the decoded audio: v10 on that file, sound 1.2 s off the line at 0:30; WAV, constant-bitrate MP3 and M4A ~0 (0.03-0.05 s = capture latency).
+- Fix: when the original is an MP3, the curve player plays a 16-bit WAV made from the decoded audio (mono if over 20 min, to save memory: ~200 MB for 38 min). Versions A-E are our own constant-bitrate MP3s and seek exactly. v11 on the same file: ~0.03 s.
+
+### 2026-12-16: v10: steady readout line
+- User: the small text moving with playback ("0:39.31 D +1c") jumped between lines and made the plot jitter. It is the live readout: time under the line, nearest swar, cents off it. Its width changed with the text, so it wrapped on and off the button row. Now it has its own full-width line of fixed height. Checked: plot position constant over 8 s of playback (phone and desktop sizes).
+
+### 2026-12-16: v9: A-B loop and quick speed on the pitch curve
+- User picked the A-B loop (then Sargam + Western labels, later). Decisions: A and B are separate buttons that put a tag exactly at the line (no snapping, no swapping); a Reset A-B button; a dedicated Loop ▶/⏸ button, greyed until A and B are set (and B is after A); no pause between repeats; the simple loop (a small gap at the seam is fine); quick Speed 50-100% in the player, pitch kept; the loop carries over between the original and versions A-E.
+- Built in the curve's player bar: A, B, Loop ▶/⏸, Reset A-B, Speed, and "A 1:40.00 · B 1:45.00". On the curve: orange A and B tags (line + letter) and a light band between them, drawn as HTML over the plot (no Plotly redraw). A/B stored in the original's time and mapped through each version's offset and speed. Pausing with the normal player stops the loop. A new recording forgets A/B.
+- Tested (Chromium, phone-sized): loop stays within 1:40.00-1:45.01 over 12 s (2 wraps); B before A greys Loop and says so; Speed 50% plays at 0.50x with pitch kept; on an 80% version the loop maps to 2:05.00-2:11.25; no errors.
+
+### 2026-12-10: v8: tap or click the curve to jump there
+- User asked for a single click on the curve to move the playhead and player there, keeping drag/zoom. It was meant to work already but didn't: on a computer, Plotly's pan layer took the mouse release, so clicks did nothing; on a phone, taps that moved more than 4 px were ignored.
+- Fix: the release is watched on the whole page; a tap = moved < 6 px (mouse) / 12 px (finger) and pressed < 0.4 s.
+- Tested (Chromium): mouse click seeks; mouse drag pans without seeking; phone tap and a tap that wobbles 6 px seek; a 120 px finger drag doesn't.
+
+### 2026-12-10: v7: smooth playhead with the note line on
+- User: audio plays smoothly but the playhead on the curve skips in places. Cause: each time the current note changed, the page redrew the whole Plotly plot (restyle of the orange current-note label). Measured (Chromium, phone-sized, 12 s of playback, 30 s window): notes on, 24 frames over 50 ms, worst 91 ms; notes off, none. On a phone that is several times worse.
+- Fix: the orange current-note label is now an HTML label over the plot, moved each frame like the playhead; no Plotly redraw during playback. After: 1 frame over 50 ms (56 ms, the Follow page turn).
+
+### 2026-12-10: v6: clearer microphone error
+- User saw "microphone is blocked here (the app doesn't allow it)" while in Chrome. The old message covered two causes. Now: if the page runs embedded in another page (permissions policy disallows the microphone, even in Chrome), it says so and points to the downloaded HTML file opened in Chrome; otherwise, if the browser blocked it, it gives Chrome's site setting and Android's app permission steps.
+- Checked in Chromium: page in a cross-origin iframe without microphone permission -> the "embedded page" message; live recording with a microphone still works.
+
+### 2026-12-10: Version numbers for the browser tool
+- User: start versioning the HTML file; the current one is v5, and every new one gets the next number.
+- `web/VERSION` holds the number (5). The build writes `web/dist/swaralab_v5.html`, shows "v5" next to the title and in the tab title, and the footer adds the git build (e.g. "v5 (build d429d2c)"). Rule: raise web/VERSION by 1 for each build handed to the user (published page or shared file).
+
+### 2026-12-10: Versions list: several shifts, each playable and selectable for the pitch curve
+- User asked to run the pitch curve on the shifted/slowed outputs, and to keep several outputs. Decisions (user): up to 5 versions; keep the MP3 in the list, and Save WAV rebuilds a full-quality WAV from the original; list cleared on a new recording; letter + optional label; nothing kept after closing the page. Curve overlay / moorchana guide pinned for later.
+- Step 3: "Label (optional)" row; each Make adds a version A, B, C… under "Made so far (n of 5)" with its own player, Save MP3, Save WAV (re-runs the shift with the same settings, WAV only; zipped inside the embedded test page) and 🗑. The Output (MP3/WAV) choice is gone. File names carry the letter and label (nat_B_practice-slow_speed80.wav).
+- Step 4: "Audio" list (Original, A, B…), greyed until a version exists. A version's curve uses its own audio for playback, its Sa = source Sa × shift (no re-detection), From/To mapped onto its timeline (trim offset, speed).
+- Worker keeps each version's decoded mono in its own slot (loaded on first curve, freed on delete or new recording).
+- Test (Nat Bhairav, Chromium): A = C#3−7c → D#3, B = "practice slow", Sa kept, 80%. Curves: A Sa D#4+0, B Sa C#4−7 (same inferred swaras); Save MP3 A; Save WAV B rebuilt in 61 s (85 MB, 8:04); delete A removes it from both lists and hides its curve; new recording clears the list. No errors.
+
+### 2026-12-10: Speed change without pitch change (browser tool)
+- User asked to slow down / speed up without changing pitch, alongside the Sa shift, and to hear the result on the page before downloading.
+- Step 3 is now "Change Sa and speed": Speed (%) 25-400 (100 = original; Rubber Band time ratio = 100/speed), new Shift choice "Keep the Sa" (speed only; "Keep voice character" greys out). Summary shows the new length (e.g. 6:27 → 8:04 at 80%). Output names get _speed80 etc. Refuses a no-op (same Sa, 100%).
+- The in-page player was already there (it shows after processing, above Save); added "Listen here first; save only if you like it."
+- Worker: output length = round(n × time ratio), padded to exactly that length so the WAV header matches.
+- Test (Nat Bhairav 6:27, R3, Chromium): speed 80% → 8:03.84 (exact), Sa unchanged (G#2 −4c before and after, auto Sa's known Pa pick); C#3−7c → D#3 at 120% → 5:22.56 (exact), Sa moved +204c (aim +207). ~60 s each.
+
+### 2026-12-10: Sing your Sa (browser tool)
+- User asked for a recording option next to upload, to sing Sa and detect it from the voice clip. Reason: in raags like Bageshree the strong ma can throw off Sa detection on the recording.
+- Added Sa mode "Sing it (microphone)" in step 2: Record/Stop (raw samples via Web Audio, echo cancellation/noise suppression/auto gain off, stops at 30 s), or "Or a voice clip" (any audio file, e.g. from the phone's recorder app). Playback of the clip. Works without a recording loaded. The sung Sa then drives the shift and the pitch curve like a typed Sa.
+- Detection (`sungSa` in web/src/pitch.js): Melodia track; steady frames (< 600 c/s, so vibrato passes); folded to one octave; the pitch class held longest wins; trimmed mean around it (Melodia is in 10-cent steps; averaging over vibrato gives the finer value). Warns if another note was held nearly as long.
+- Test: synthetic sung Sa D#3 +5c (vibrato, plus Pa and upper Sa) through Chromium's fake microphone: D#3 +5c (156.04 Hz, true 156.01). Auto/manual Sa, shift and curve unchanged on Nat Bhairav.
+- User: recording was hidden inside the Source Sa list. Added a visible "Or sing your Sa: 🎤 Sing Sa" button in step 2 (switches to sung mode and starts recording) and a line in the intro.
+- User: recording is meant as a general live input, not only for Sa. Moved it: step 1 now has "Or record live: 🎤 Record" (up to 30 min, level meter, warns when too loud). The live recording becomes the recording for Sa, shift and curve, and can be saved as WAV. The separate Sing Sa row is gone; "Sing it (microphone)" stays as a Source Sa choice (to sing Sa for an uploaded recording). Tested with Chromium's fake mic: record → save WAV → Find Sa → curve, no errors.
+- PINNED (user, future, out of scope now): real-time / near-real-time pitch analysis (T-035).
+- Limit: the embedded test page has no microphone access (its sandbox offers dictation only), so there use "Or a voice clip"; Record works in the standalone file in Chrome (file:// counts as a secure page). Real-voice test pending (user).
+
+### 2026-12-09: Note readout (swar text synced to playback): analysis
+- User asked for a floating panel on the pitch curve that shows the notes as they play (bandish read-out, no ornaments). Analysis only.
+- Spike `research/note_readout_spike.py`: notes = stretches where the curve stays within ±40-50 c of a raga swara and moves slower than 500-800 c/s, at least 100 ms; same-swara pieces bridged across <80 ms; phrases split at >350 ms gaps.
+- Synthetic Durga (meend, andolan, rests; with/without tanpura and tabla): slow notes F 0.99, fast notes (0.2-0.45 s) F 0.97; never a wrong note, only misses.
+- Real vocal (Venkatesh Kumar bhajan, 8:23): Sa uncertain (Essentia D#3 +5c vs spectral A#3 +2c, a 4th/5th apart). With D#: swaras S R m P D (Durga set). Held notes cover only 20-42 % of the sung time depending on thresholds (40-84 notes/min): vocal is mostly in motion, so the readout shows the held notes and skips quick passages. Figure: /mnt/project-files/browser-tool/note-readout-spike.png
+- User: true Sa of the Venkatesh Kumar recording is D# (Essentia right; spectral picked Pa, as Durga dwells on Pa: another T-029 case). User wants a detail slider; plain phrase-by-phrase readout for now; taal layout pinned as T-034.
+- Built: floating, draggable note panel on the curve (current note large; phrase line, current note highlighted, coming notes grey; previous phrase above), Notes on/off, Detail slider 1-5 (strictness of a held note; shows notes/min). Follows Roman/Devanagari and Just/Equal. Vocal test (Sa D#3 +5c): 40/min at detail 1, 66/min at detail 3.
+- User feedback on the floating panel: not what they meant. Replaced by a **note lane**: each note's name is printed above the curve at its own time position, so it pans and zooms with the curve; the current note is highlighted orange. The lane is moved only up/down with a round handle (⇕) at its right edge, so it can't drift out of sync. Labels are thinned and staggered on two rows when the view is crowded; the lane hides when more than 150 s is visible (zoom in to read).
+- Depends on a correct Sa: a Sa/Pa mix-up relabels every note. Taal/matra layout would need beat tracking (not attempted).
+
+### 2026-12-09: Browser tool v1 (branch feature/browser_tool)
+- User asked for the real tool after the phone tests: shifted file to download, interactive pitch curve with synced audio, shift by n semitones OR to a target Sa with cents, source Sa auto-detected or typed.
+- `web/`: single-file page (`web/build.sh` -> `web/dist/swaralab.html`, ~8 MB, works offline). JS ports: `web/src/sa.js` (sa.py + segments.py), `web/src/pitch.js` (pitch cleanup + swar.py + parse_pitch/shift_ratio), `web/src/view.js` (pitch_view.html script). Worker: essentia.js, rubberband-wasm (R3), LAME MP3 (wasm-media-encoders, MIT).
+- Parity on Nat Bhairav (same mono input): Sa analysis identical to the CLI (same Hz, votes, timeline, music start/end); cleaned curve identical (0.000 cents, same voicing).
+- Shift streams the audio to the worker in 64k-sample pieces and encodes MP3 as it goes (no full float copy). Nat Bhairav C#3-7c -> D#3: measured +205.6 cents (aim +207), length kept. Heap 167 MB in Chrome.
+- Output is MP3 because the embedded test page's download list has no WAV. Saving is blocked inside some versions of the Android host app (open the page in Chrome then).
+- Published as an embedded test page for phone testing.
+- User wants WAV and MP3. Added Output: MP3 / WAV / both (16-bit WAV built in the worker with CRC-32). Inside the embedded test page the WAV is saved as a stored .wav.zip (its save allowlist has zip, not wav); as a plain file or website it saves as .wav. Firefox should work (standard APIs) but is untested here.
+- Options that don't apply are greyed out (user request). User tested the embedded test page and the standalone HTML file on PC: works. Plan: share the HTML file with a friend for feedback.
 
 ### 2026-12-09: Browser tool feasibility (branch feature/browser_tool, local)
 - User asked for a browser version of the CLI (upload MP3, Sa, shift, curve; all options clickable; Android, iOS later). Feasibility only, no implementation.
@@ -256,3 +358,9 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 ### 2026-12-08: Preliminary analysis
 - Surveyed pitch-shift libraries (Signalsmith Stretch, Rubber Band, SoundTouch, librosa), tonic detection (Essentia TonicIndianArtMusic, CompMusic datasets) and cross-platform frameworks (Flutter, Compose Multiplatform, Tauri, JUCE, Qt).
 - Proposed a shared C++ core plus a cross-platform UI, with Python for research.
+
+### 2026-12-18: Browser tool v16: Sa on vocals
+- User's vocal Yaman takes (Sa D, with/without tanpura). v15 gave Pa (A3) on the no-tanpura take: a voice has no "steady" 30 s segment, so the fallback took Essentia's answer. Fix: the fallback uses the same rule as the vote (drone tuning picks; no drone and a 4th/5th split means spectral wins).
+- With tanpura: a held Ga (F#4) was flagged as a second Sa. When the drone's tuning matches the chosen Sa, another strong cluster is now called a held swar, not a second Sa.
+- Sa right on 11 of 11 test files. Curve on vocals: Melodia 96-97% coverage, FCPE 100%, agree 99%; tanpura removal not needed for voice (FCPE needs it for flute).
+

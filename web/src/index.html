@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swara Lab __REL__</title>
+<style>
+/* VOICE practical, calm practice tool; IDEA a tanpura tuning card: Sa marked in saffron, everything else quiet;
+   PICTURE the pitch curve itself; COLOUR ink on paper, indigo controls, saffron for Sa;
+   TYPE system UI, four sizes; LAYOUT one column of cards, one option per row on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#16171a);--card:light-dark(#fff,#202226);--ink:light-dark(#1d1f23,#ecebe8);
+ --muted:light-dark(#686b72,#a3a6ad);--line:light-dark(#e4e1db,#33363c);--accent:light-dark(#2f3f9e,#8f9cf0);--sa:light-dark(#c2410c,#fb923c);--warn:light-dark(#a33a12,#fdba74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:26px;line-height:1.1;margin:4px 0 4px}
+.lead{color:var(--muted);margin:0 0 16px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 16px 14px;margin:0 0 14px}
+.card h2{font-size:18px;margin:10px 0 4px;display:flex;gap:8px;align-items:baseline}
+.card h2 .n{color:var(--sa);font-weight:700}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:4px 0;border-bottom:1px solid var(--line)}
+.row>span:first-child{white-space:nowrap}
+button.rec{background:#c2410c;border-color:#c2410c;color:#fff}
+.res{border-top:1px solid var(--line);padding:10px 0 4px}
+.res-head{display:flex;align-items:center;gap:8px;min-width:0}
+.res-head b{color:var(--sa);font-size:18px;flex:none}
+.res-head span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.trash{flex:none;padding:4px 10px;background:transparent;color:var(--ink);border:1px solid var(--line)}
+.res audio{width:100%;margin:6px 0 0}
+.res-title{font-size:16px;margin:14px 0 2px}
+h1 .ver{font-size:15px;font-weight:600;color:var(--muted);vertical-align:middle}
+.off{opacity:.38}.off *{cursor:default}
+.row .hint{color:var(--muted);font-size:13px;white-space:normal}
+select,input[type=text],input[type=number]{font:inherit;font-size:16px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:62%}
+input[type=number]{width:96px}input[type=text]{width:150px}
+input[type=file]{font:inherit;font-size:15px;max-width:66%}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 18px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:12px}
+.status{font-size:14px;color:var(--muted);margin:8px 0 0}.status.ok{color:var(--ink)}.status.warn{color:var(--warn)}
+.prog{margin-top:10px}.prog progress{width:100%;height:10px}.prog div{font-size:13px;color:var(--muted)}
+.sa-big{font-size:28px;font-weight:700;color:var(--sa);margin:10px 0 0;font-variant-numeric:tabular-nums}.sa-big.warn{color:var(--warn)}
+.small{font-size:14px;color:var(--muted)}
+ul.conf{margin:6px 0;padding-left:18px;font-size:14px}
+details{margin-top:6px;font-size:14px}summary{cursor:pointer;color:var(--accent);min-height:32px}
+table{border-collapse:collapse;width:100%;font-size:14px}td{padding:3px 6px 3px 0;vertical-align:top}td:first-child{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+#shift-summary{font-size:15px;padding:10px 0 0;font-variant-numeric:tabular-nums}
+audio{width:100%;margin-top:10px}
+/* curve view (from the CLI page) */
+#curve-view{color-scheme:light;background:#fff;color:#1f2328;border-radius:12px;border:1px solid var(--line);margin:0 0 14px;overflow:hidden;--pv-accent:#c2410c}
+#curve-view header{padding:12px 14px 2px}#pv-title{font-size:17px;margin:0;font-weight:600}
+#pv-satitle{font-size:15px;color:#c2410c;font-weight:600}#pv-info{color:#6a737d;font-size:12.5px}
+.pv-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 14px;border-bottom:1px solid #d0d7de}
+.pv-bar audio{margin:0;height:40px;flex:1 1 100%}
+.pv-bar .grp{display:flex;gap:4px;align-items:center;font-size:14px;white-space:nowrap}
+.pv-bar button,.pv-bar select{font-size:14px;min-height:34px;padding:3px 9px;border:1px solid #d0d7de;background:#f6f8fa;color:#1f2328;border-radius:6px;max-width:none}
+.pv-bar button.on{background:#ddf4ff;border-color:#54aeff}
+#pv-wrap{position:relative}#pv-plot{position:relative;width:100%;height:min(70vh,560px);min-height:360px}
+#pv-spec{position:absolute;display:none;pointer-events:none;background:#000}
+#pv-spec-msg{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);display:none;pointer-events:none;background:rgba(0,0,0,.6);color:#fff;font-size:14px;padding:6px 12px;border-radius:6px}
+#pv-playhead{position:absolute;width:2px;background:#c2410c;pointer-events:none;display:none;opacity:.85}
+#pv-band{position:absolute;display:none;pointer-events:none;background:rgba(194,65,12,.10)}
+.pv-mark{position:absolute;display:none;pointer-events:none;width:2px;margin-left:-1px;background:#c2410c}
+.pv-mark span{position:absolute;top:0;left:3px;font:700 13px system-ui,sans-serif;color:#fff;background:#c2410c;border-radius:3px;padding:0 4px;line-height:17px}
+.pv-bar button:disabled{opacity:.4}
+#pv-loop.on{background:#c2410c;border-color:#c2410c;color:#fff}
+#pv-loopinfo{font-variant-numeric:tabular-nums;color:#6a737d;font-size:13px;white-space:nowrap}
+#pv-curnote{position:absolute;display:none;pointer-events:none;transform:translate(-50%,-50%);font:600 19px system-ui,sans-serif;color:#c2410c;
+  text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap;will-change:left,top}
+#pv-lane-handle{position:absolute;width:26px;height:26px;border-radius:13px;background:#c2410c;color:#fff;font-size:16px;line-height:26px;
+ text-align:center;cursor:ns-resize;touch-action:none;user-select:none;z-index:5;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pv-small{color:#6a737d;font-size:12px;min-width:3.5em}
+#pv-detail{width:90px}
+#pv-opts{flex:1 1 100%;border:1px solid #d0d7de;border-radius:8px;padding:2px 12px 8px;background:#fbfcfd}
+#pv-opts .row{min-height:42px;font-size:14px;color:#1f2328;border-bottom-color:#e4e1db}
+#pv-opts select{font-size:14px;padding:5px 8px;border:1px solid #d0d7de;background:#fff;color:#1f2328;border-radius:6px}
+#pv-opts select:hover,#pv-opts select:focus{background:#f6f8fa;color:#1f2328;border-color:#8c959f}
+#pv-opts input[type=checkbox]{accent-color:#2f3f9e}
+#pv-opts .row:last-of-type{border-bottom:0}
+[hidden]{display:none !important}
+button.opt-btn{margin-left:auto;font-size:14px;min-height:34px;padding:3px 10px;background:transparent;color:var(--accent);border:1px solid var(--line);font-weight:400}
+button.opt-btn.on{border-color:var(--accent)}
+.opts{border:1px solid var(--line);border-radius:8px;padding:2px 12px 8px;margin:4px 0 6px}
+.opts .row{min-height:42px;font-size:15px}
+.opts .row:last-of-type{border-bottom:0}
+.opts .small{margin:6px 0 0}
+#in-hint{margin:8px 0 0}
+#yt-url{width:62%}
+#yt-frame{position:relative;width:100%;aspect-ratio:16/9;margin-top:8px;border-radius:8px;overflow:hidden;background:#000}
+#yt-frame:empty{display:none}
+#yt-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#pv-now{font-variant-numeric:tabular-nums;color:#6a737d;font-size:14px;flex:1 1 100%;min-height:20px;line-height:20px;white-space:nowrap;overflow:hidden}
+.pv-help{color:#6a737d;font-size:12.5px;padding:4px 14px 10px}
+.foot{color:var(--muted);font-size:13px;margin-top:20px}
+.foot a{color:var(--accent)}
+@media(max-width:520px){h1{font-size:23px}.sa-big{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Swara Lab <span class="ver">__REL__</span></h1>
+<p class="lead">Find the Sa of a recording, move it to a new Sa, and see the pitch curve. You can also record from the microphone or from this computer's sound (⚙ Options in step 1), or sing just the Sa. Everything runs on this device; nothing is uploaded.</p>
+
+<section class="card">
+  <h2><span class="n">1</span> Recording <button id="in-opts-btn" class="opt-btn nobuf" title="More ways to bring in audio">⚙ Options</button></h2>
+  <div id="in-opts" class="opts" hidden>
+    <label class="row"><span>Record live (microphone)</span><input type="checkbox" id="opt-live"></label>
+    <label class="row" id="opt-sys-row"><span>Record computer audio</span><input type="checkbox" id="opt-sys"></label>
+    <p class="small" id="opt-sys-note"></p>
+    <label class="row"><span>YouTube player (listen only)</span><input type="checkbox" id="opt-yt"></label>
+    <p class="small">Your choices are kept on this device.</p>
+  </div>
+  <div class="row"><span>Audio file</span><input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg"></div>
+  <div class="row" id="live-row" hidden><span>Record live</span><button id="live-btn" class="nobuf">🎤 Record</button></div>
+  <div class="row" id="sys-row" hidden><span>Record computer audio</span><button id="sys-btn" class="nobuf">🖥 Record</button></div>
+  <p class="small" id="sys-help" hidden>Press Record, then choose what to share. A browser tab: tick "Share tab audio". The entire screen (Windows): tick "Share system audio". Play the music, and press Stop when done. Only the sound is kept.</p>
+  <div id="yt-box" hidden>
+    <div class="row"><span>YouTube link</span><input type="text" id="yt-url" placeholder="paste a YouTube link" autocomplete="off"></div>
+    <p class="small" id="yt-status">For listening alongside the page. The video is not recorded or analysed.</p>
+    <div id="yt-frame"></div>
+  </div>
+  <p class="small" id="in-hint"></p>
+  <p class="status" id="file-status">A file: MP3, M4A, WAV, FLAC or OGG.</p>
+  <audio id="src-audio" controls preload="metadata" hidden></audio>
+  <div class="actions"><button id="save-live" class="nobuf" hidden>Save recording (WAV)</button></div>
+  <details><summary>Analyse only part of it</summary>
+    <label class="row"><span>From</span><input type="text" id="from" inputmode="decimal" placeholder="start (e.g. 1:30)"></label>
+    <label class="row"><span>To</span><input type="text" id="to" inputmode="decimal" placeholder="end"></label>
+    <p class="small">Used for finding Sa and for the pitch curve.</p>
+  </details>
+</section>
+
+<section class="card">
+  <h2><span class="n">2</span> Sa of the recording</h2>
+  <label class="row"><span>Source Sa</span><select id="sa-mode"><option value="auto">Find automatically</option><option value="manual">Set it myself</option><option value="sung">Sing it (microphone)</option></select></label>
+  <label class="row manual"><span>Note</span><select id="src-note"></select></label>
+  <label class="row manual"><span>Cents</span><input type="number" id="src-cents" value="0" min="-50" max="50" step="1"></label>
+  <p class="small sung">Sing and hold Sa for a few seconds (lower or upper Sa too, if you like). Recording stops by itself after 30 s.</p>
+  <div class="row sung"><span>Your voice</span><button id="rec-btn" class="nobuf">● Record</button></div>
+  <div class="row sung"><span>Or a voice clip</span><input type="file" id="voice-file" class="nobuf" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.3gp,.amr"></div>
+  <p class="status sung" id="voice-status"></p>
+  <div class="sung" id="voice-result" hidden><div class="sa-big" id="voice-big"></div><div class="small" id="voice-hz"></div><audio id="voice-audio" controls></audio></div>
+  <div class="actions"><button id="find-sa" disabled>Find Sa</button></div>
+  <div class="prog" id="sa-prog-wrap" hidden><progress id="sa-prog" max="1"></progress><div id="sa-prog-label"></div></div>
+  <p class="status" id="sa-status"></p>
+  <div id="sa-result" hidden>
+    <div class="sa-big" id="sa-big"></div>
+    <div class="small" id="sa-hz"></div>
+    <ul class="conf" id="sa-conf"></ul>
+    <details><summary>Timeline</summary><table><tbody id="sa-timeline"></tbody></table><p class="small" id="sa-music"></p></details>
+  </div>
+</section>
+
+<section class="card">
+  <h2><span class="n">3</span> Change Sa and speed</h2>
+  <label class="row"><span>Shift</span><select id="shift-mode"><option value="target">To a target Sa</option><option value="semis">By semitones</option><option value="none">Keep the Sa</option></select></label>
+  <label class="row by-target"><span>Target note</span><select id="dst-note"></select></label>
+  <label class="row by-target"><span>Target cents</span><input type="number" id="dst-cents" value="0" min="-50" max="50" step="1"></label>
+  <label class="row by-target"><span>Target octave</span><select id="dst-octave"><option value="nearest">Nearest (smallest shift)</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+  <label class="row by-semi"><span>Semitones</span><input type="number" id="semis" value="-1" min="-12" max="12" step="1"></label>
+  <label class="row"><span>Speed (%)</span><input type="number" id="speed" value="100" min="25" max="400" step="1"></label>
+  <p class="small">100 = original speed. 80 = slower (good for practice), 120 = faster. The pitch is not changed by this.</p>
+  <label class="row"><span>Quality</span><select id="engine"><option value="r3">Best (R3)</option><option value="r2">Faster (R2)</option></select></label>
+  <label class="row" id="formants-row"><span>Keep voice character</span><input type="checkbox" id="formants"></label>
+  <label class="row"><span>Trim talk and applause</span><input type="checkbox" id="trim"></label>
+  <label class="row" id="bitrate-row"><span>MP3 bitrate</span><select id="bitrate"><option value="192">192 kbps</option><option value="256" selected>256 kbps</option><option value="320">320 kbps</option></select></label>
+  <div id="shift-summary"></div>
+  <label class="row"><span>Label (optional)</span><input type="text" id="out-label" placeholder="e.g. practice slow" maxlength="40"></label>
+  <div class="actions"><button id="do-shift" disabled>Make new audio</button></div>
+  <div class="prog" id="shift-prog-wrap" hidden><progress id="shift-prog" max="1"></progress><div id="shift-prog-label"></div></div>
+  <p class="status" id="shift-status"></p>
+  <div id="results-head" hidden><h3 class="res-title">Made so far <span class="small" id="results-count"></span></h3>
+  <p class="small">Listen here first; save only what you like. Save WAV rebuilds a full-quality WAV from the original (takes about as long as making it). Each version can also be picked for the pitch curve in step 4.</p></div>
+  <div id="results"></div>
+</section>
+
+<section class="card">
+  <h2><span class="n">4</span> Pitch curve</h2>
+  <label class="row" id="curve-src-row"><span>Audio</span><select id="curve-src"><option value="orig">Original</option><option value="new">New audio (step 3)</option></select></label>
+  <label class="row"><span>Raga swaras</span><select id="swaras"></select></label>
+  <label class="row" id="swaras-row"><span>Swaras</span><input type="text" id="swaras-text" placeholder="S R m P D"></label>
+  <label class="row"><span>Sa octave</span><select id="sa-octave"><option value="auto">Fit the melody</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+  <label class="row"><span>Grid</span><select id="tuning-default"><option value="just">Just intonation</option><option value="equal">Equal tempered</option></select></label>
+  <label class="row"><span>Names</span><select id="script-default"><option value="roman">Roman</option><option value="devanagari">Devanagari</option></select></label>
+  <label class="row"><span>Voicing</span><input type="number" id="voicing" value="1.4" min="0.2" max="2" step="0.1"></label>
+  <label class="row" title="A second, looser pass fills gaps in the curve with a faint grey line. Takes about twice as long."><span>Unsure pitch (slower)</span><input type="checkbox" id="unsure" checked></label>
+  <label class="row"><span>Show talk and applause</span><input type="checkbox" id="keep-talk"></label>
+  <div class="actions"><button id="do-curve" disabled>Draw pitch curve</button></div>
+  <div class="prog" id="curve-prog-wrap" hidden><progress id="curve-prog" max="1"></progress><div id="curve-prog-label"></div></div>
+  <p class="status" id="curve-status"></p>
+</section>
+
+<section id="curve-view" hidden>
+  <header><h3 id="pv-title"></h3><div id="pv-satitle"></div><div id="pv-info"></div></header>
+  <div class="pv-bar">
+    <audio id="pv-audio" controls preload="auto"></audio>
+    <div class="grp"><button data-w="10">10 s</button><button data-w="30">30 s</button><button data-w="60">1 min</button><button data-w="0">All</button></div>
+    <label class="grp"><input type="checkbox" id="pv-follow" checked> Follow</label>
+    <label class="grp">View <select id="pv-mode"><option value="curve">Pitch curve</option><option value="spec">Spectrum</option></select></label>
+    <div class="grp"><button id="pv-opts-btn" title="More options">⚙ Options</button></div>
+    <label class="grp" id="pv-detail-grp">Detail <input type="range" id="pv-detail" min="1" max="5" step="1" value="3"> <span id="pv-detail-n" class="pv-small"></span></label>
+    <div class="grp" id="pv-loop-grp"><button id="pv-a" title="Loop start at the line">A</button><button id="pv-b" title="Loop end at the line">B</button>
+      <button id="pv-loop" disabled>Loop ▶</button><button id="pv-clear" title="Remove A and B">Reset A-B</button></div>
+    <label class="grp" id="pv-speed-grp">Speed <select id="pv-speed"><option value="1">100%</option><option value="0.9">90%</option><option value="0.8">80%</option>
+      <option value="0.75">75%</option><option value="0.7">70%</option><option value="0.6">60%</option><option value="0.5">50%</option></select></label>
+    <div id="pv-loopinfo" class="pv-small"></div>
+    <div id="pv-opts" hidden>
+      <label class="row"><span>Grid</span><select id="pv-tuning"><option value="just">Just intonation</option><option value="equal">Equal tempered</option></select></label>
+      <label class="row"><span>Names</span><select id="pv-script"><option value="roman">Roman</option><option value="devanagari">Devanagari</option></select></label>
+      <label class="row"><span>Lines</span><select id="pv-lines"><option value="raga">Raga swaras</option><option value="all">All 12</option></select></label>
+      <label class="row"><span>Right axis</span><select id="pv-raxis"><option value="west+hz">Hz + Western note</option><option value="hz">Hz only</option><option value="west">Western note only</option></select></label>
+      <label class="row"><span>Western note in readout</span><input type="checkbox" id="pv-west-now" checked></label>
+      <label class="row"><span>Unsure pitch (grey line)</span><input type="checkbox" id="pv-unc-on" checked></label>
+      <label class="row"><span>Note line (and Detail)</span><input type="checkbox" id="pv-notes-on" checked></label>
+      <label class="row"><span>A-B loop buttons</span><input type="checkbox" id="pv-loop-on" checked></label>
+      <label class="row"><span>Speed control</span><input type="checkbox" id="pv-speed-on" checked></label>
+      <label class="row"><span>Spectrum, zoomed in</span><select id="pv-spec-detail"><option value="pitch">Sharp pitch</option><option value="balanced">Balanced</option><option value="timing">Sharp timing</option></select></label>
+      <label class="row"><span>Spectrum contrast</span><select id="pv-spec-range"><option value="40">High</option><option value="60" selected>Normal</option><option value="80">Low (more quiet detail)</option></select></label>
+      <label class="row"><span>Pitch curve on spectrum</span><input type="checkbox" id="pv-spec-curve"></label>
+      <div class="pv-small">Switched-off controls are hidden from the bar above. Your choices are kept on this device.</div>
+    </div>
+    <div id="pv-now"></div>
+  </div>
+  <div id="pv-wrap"><canvas id="pv-spec"></canvas><div id="pv-plot"></div><div id="pv-spec-msg"></div><div id="pv-band"></div><div id="pv-mA" class="pv-mark"><span>A</span></div><div id="pv-mB" class="pv-mark"><span>B</span></div><div id="pv-playhead"></div>
+    <div id="pv-curnote"></div>
+    <div id="pv-lane-handle" title="Drag to move the note line up or down">⇕</div></div>
+  <div class="pv-help">Tap the plot to jump there. Drag to pan; on a computer, scroll to zoom and double-click to reset. To loop a phrase: tap its start, press A; tap its end, press B; then Loop ▶. The faint grey line is pitch the tracker was not sure of: often real but quiet or covered, sometimes the tanpura or tabla. In Spectrum view, brighter colour means louder; each note shows as a stack of lines (its overtones) above the swar it is played on. Zoom in to 30 s or less for a sharper picture.</div>
+  <div class="actions" style="padding:0 14px 14px"><button class="ghost" id="save-csv">Save curve as CSV</button></div>
+</section>
+
+<p class="foot">Swara Lab __VERSION__ · Pitch tracking and tonic detection: Essentia (AGPL-3.0). Pitch shifting: Rubber Band (GPL). MP3: LAME.</p>
+</main>
+<script id="worker-src" type="text/plain">__WORKER__</script>
+<script>__PLOTLY__</script>
+<script>__APP__</script>
+</body>
+</html>

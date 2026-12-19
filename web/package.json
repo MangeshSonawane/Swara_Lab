@@ -1,0 +1,14 @@
+{
+  "name": "swaralab-web",
+  "private": true,
+  "description": "Swara Lab in the browser: Sa detection, pitch shift and pitch curve, all on the device",
+  "license": "AGPL-3.0-or-later",
+  "scripts": { "build": "./build.sh" },
+  "dependencies": {
+    "essentia.js": "0.1.3",
+    "rubberband-wasm": "3.3.0",
+    "wasm-media-encoders": "0.7.0",
+    "plotly.js-dist-min": "3.7.0"
+  },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}
