@@ -52,7 +52,15 @@ function mark(o) {
   const n = Math.min(Math.abs(o), 2);
   return o > 0 ? (n === 1 ? "̇" : "̈") : (n === 1 ? "̣" : "̤");
 }
-function name(i, o) { return D[state.script][i] + mark(o); }
+// Devanagari mandra: the nukta (U+093C) straight after the consonant, not a Latin dot at the end.
+// A Latin dot below after the tivra line breaks the cluster (dotted circle); the nukta shapes in every font.
+function name(i, o) {
+  const s = D[state.script][i];
+  if (state.script !== "devanagari" || o >= 0) return s + mark(o);
+  const nk = "\u093C", base = s[0] + nk + s.slice(1);
+  if (o === -1) return base;
+  return s.includes("\u0951") ? s[0] + nk + nk + s.slice(1) : base + "\u0323";
+}
 function nearest(c) {
   const g = grid().concat([1200]);
   let o = Math.floor(c / 1200), w = c - 1200 * o, best = 0;
