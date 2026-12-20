@@ -124,12 +124,71 @@ def test_cli_clean_and_audition(tmp_path):
     page = (tmp_path / "old record_clean_audition.html").read_text(encoding="utf-8")
     data = json.loads(re.search(r"const D = (\{.*?\});\n", page, re.S).group(1))
     assert data["hum"]["mains_hz"] == 50.0 and abs(data["clip_start"] - 5) < 1e-6
-    assert {"orig", "hum", "hiss"} <= set(data["tracks"])
+    assert {"orig", "hum", "hiss0", "hiss12"} <= set(data["tracks"])
+    assert data["auto"]["settings"]["hum"] == 1.0 and data["floors"] == list(clean.FLOOR_STEPS)
     main(["clean", str(src), "--hum", "1", "--clicks", "0", "--hiss", "0.5"])
     y, sr = sf.read(tmp_path / "old record_clean.flac", dtype="float32")
     r, _ = sf.read(tmp_path / "old record_removed.flac", dtype="float32")
     assert sr == SR and len(y) == len(x) == len(r)
     assert np.abs(x - y - r).max() < 1e-4                 # original = cleaned + removed
     rec = json.loads((tmp_path / "old record_clean.json").read_text(encoding="utf-8"))
-    assert rec["format_version"] == 1 and rec["settings"] == {"hum": 1.0, "clicks": 0, "hiss": 0.5}
+    assert rec["format_version"] == 2
+    assert rec["settings"] == {"hum": 1.0, "clicks": 0, "hiss": 0.5, "floor": 0.0}
     assert src.exists()                                    # original untouched
+
+
+def test_cli_auto_uses_suggestions_but_flags_win(tmp_path):
+    import soundfile as sf
+    rng = np.random.default_rng(5)
+    x = music(20) + tone(50.0, 20, 0.04) + tone(100.0, 20, 0.03) + 0.005 * rng.standard_normal(20 * SR)
+    src = tmp_path / "rec.wav"
+    sf.write(src, x.astype(np.float32), SR)
+    main(["clean", str(src), "--auto", "--clicks", "0", "--no-removed"])
+    rec = json.loads((tmp_path / "rec_clean.json").read_text(encoding="utf-8"))
+    assert rec["settings"]["clicks"] == 0                       # given on the command line
+    assert rec["settings"]["hum"] == 1.0                        # suggested
+    assert rec["settings"]["hiss"] == rec["auto"]["settings"]["hiss"] > 0
+
+
+def test_noise_learned_from_gaps_and_floor_slider():
+    """Phrases with gaps: the noise level is learned from the gaps, so it matches the real
+    noise; a higher floor removes more."""
+    rng = np.random.default_rng(6)
+    m = music(30)
+    t = np.arange(len(m)) / SR
+    m = m * (np.sin(2 * np.pi * t / 6) > -0.3)          # the music pauses now and then
+    noise = 0.01 * rng.standard_normal(len(m))
+    x = (m + noise)[:, None].astype(np.float32)
+    an = clean.analyse(x, SR)
+    P = np.abs(clean._stft(noise)) ** 2
+    hi = slice(len(an.noise) // 4, None)                  # 6 kHz and up: noise only
+    err = 10 * np.log10(an.noise[hi].mean() / P[hi].mean())
+    assert abs(err) < 2.0                                  # within 2 dB of the true noise
+    r0 = clean.remove_hiss(x, SR, an.noise, 0.0)
+    r8 = clean.remove_hiss(x, SR, an.noise, 8.0)
+    assert np.std(r8) > np.std(r0)
+    with pytest.raises(ValueError):
+        clean.Settings(floor=20).validate()
+
+
+@pytest.mark.skipif(not clean.have_ffmpeg(), reason="needs FFmpeg")
+def test_suggest_clicks_and_clean_recording():
+    m = music(40)
+    an = clean.analyse(m[:, None], SR)
+    sug = clean.suggest(m[:, None], an)
+    assert sug["settings"]["hum"] == 0 and sug["settings"]["clicks"] == 0
+    assert sug["settings"]["hiss"] <= 0.2                  # faint noise floor: little or none
+    x = m.copy()
+    rng = np.random.default_rng(7)
+    for p in rng.choice(np.arange(SR, 39 * SR), 40, replace=False):   # 60 clicks a minute
+        x[p:p + 3] += np.array([0.6, -0.5, 0.3], np.float32)
+    sug = clean.suggest(x[:, None], clean.analyse(x[:, None], SR))
+    assert sug["settings"]["clicks"] >= 1
+    assert 40 <= sug["clicks_per_minute"][sug["settings"]["clicks"]] <= 80
+
+
+@pytest.mark.skipif(not clean.have_ffmpeg(), reason="needs FFmpeg")
+def test_click_removal_leaves_the_start_alone():
+    x = music(5)[:, None]
+    r = clean.remove_clicks(x, SR, 1)
+    assert np.abs(r[:SR // 10]).max() < 1e-4

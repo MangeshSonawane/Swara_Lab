@@ -127,6 +127,15 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 
 ## 5. Log
 
+### 2026-12-20: Clean-up v0.5.0: Auto settings, hiss fix (branch feature/cleanup_auto, local)
+- Ask: suggest settings automatically, then fine-tune by ear. Tested on 30 s clips of the four old recordings (taken from their audition pages) and five modern single-instrument clips as controls.
+- Hiss fix: the old noise floor (10th percentile over the whole file) sat 2-11 dB under the noise heard between phrases, so hiss at 100 % removed only 0.5-1.7 dB. Noise is now learned from the quiet gaps (quietest 10 % of each minute, judged over 0.3 s; digital silence ignored), with the same low envelope across frequency so tanpura partials are not "noise". New "noise floor" setting (`--floor`, -6..+12 dB; page slider 0/4/8/12) moves the learned level. Auto settings on the old clips now take 2-8 dB off the gaps, music bands -0 to -3 dB; modern clips untouched.
+- Auto (`--auto`, and an Auto button on the audition page with a one-line reason per step): hum on when found; clicks = highest adeclick level before the count of audible repairs (> -80 dBFS) jumps (> 2x + 10/min), off under 10/min, counted on six 20 s stretches; hiss strength from noise level vs music ((noise_dB + 38) / 22, capped 0.8), floor +4 dB when the noise is within 24 dB of the music. Flags given on the command line override Auto.
+- Results: Ghosh hum on, hiss 0.8, floor +4; Dagar hiss 0.8, floor +4; Bade Ghulam Ali hiss 0.8, floor +4; Vilayat Khan hum on, hiss 0.8, floor +4; all clicks off (these clips have almost no audible clicks). Modern flute clips: all off; vocal hiss 0.2; Durga bansuri clicks 3, hiss 0.5. Click rule checked on synthetic clicks only (29-30 of 30 found, stops at the right level); needs a real clicky transfer.
+- Fix: adeclick altered the first ~0.1 s of every block (no history): now gets a mirrored 0.25 s lead-in and tail.
+- Audition page: removed-part tracks stored as 16-bit FLAC (page = CLI to -96 dB or better); pages 7-24 MB with the four floor tracks.
+- Compared: noisereduce (MIT) takes 10-20 dB off the gaps but also 5-18 dB off the music bands on old recordings (too strong; kept as a benchmark only). RNNoise removes the instruments (speech model). FFmpeg afftdn/anlmdn did almost nothing. Settings file format_version 2 (floor, auto).
+
 ### 2026-12-09: Clean-up tool v0.4.0 (branch feature/cleanup)
 - Plan for the restoration/archive suite. User decisions: archive format may evolve (version number, tolerant reader, "extra" section, upgrade steps); a sensitivity slider per clean-up step, tried by ear on a clip; metadata supervised, not automatic; tabla/taal entered by hand now, tabla tool later; stem separation pinned and shelved (T-036); single-artist recordings first.
 - Test set from the user (4 MP3s, 48 kHz, 62-94 kbit/s, 19-56 min): Pannalal Ghosh Malkauns (band-limited to ~5 kHz, strong 50 Hz hum drifting 48.9-50.1 Hz), Sayeeduddin Dagar Ahir Bhairav 1986 (mono, broadband hiss to 14 kHz), Bade Ghulam Ali Khan 1956 live (mono, ~3-4 kHz bandwidth, heavy noise, SNR ~10 dB), Vilayat Khan Bhairavi (disc ticks, 60 Hz hum).

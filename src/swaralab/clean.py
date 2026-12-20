@@ -28,18 +28,22 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 import scipy.signal as ss
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2   # 2: noise floor setting, "auto" suggestions
 
 # clicks level -> adeclick threshold (lower = more sensitive)
 CLICK_THRESHOLDS = {1: 8.0, 2: 5.0, 3: 3.0, 4: 2.0, 5: 1.5}
 
-DEFAULTS = {"hum": 1.0, "clicks": 2, "hiss": 0.6}
+DEFAULTS = {"hum": 1.0, "clicks": 2, "hiss": 0.6, "floor": 0.0}
 
 _NFFT = 4096          # at 48 kHz: 85 ms window, 11.7 Hz bins
 _HOP = 1024
+_CLICK_AUDIBLE = 1e-4  # a click repair smaller than this (-80 dBFS) is not counted
 _HISS_FLOOR = 0.1     # gain floor at full strength (-20 dB)
 _HISS_OVERSUB = 1.5   # noise over-subtraction factor
-_NOISE_PCTL = 10      # percentile of band power taken as the noise floor
+_GAP_PCTL = 10        # the quietest 10 % of the time are the "gaps" the noise is learned from
+_GAP_FRAMES = 15      # ~0.3 s (at 48 kHz): a gap must last that long
+FLOOR_RANGE = (-6.0, 12.0)   # dB: the "noise floor" slider moves the learned noise level
+FLOOR_STEPS = (0, 4, 8, 12)  # floors precomputed for the audition page
 _NOTCH_BW = 0.5      # Hz, -3 dB width of each hum notch (hum is steady; music a few Hz away is kept)
 
 
@@ -175,7 +179,12 @@ def remove_clicks(x: np.ndarray, sr: int, level: int) -> np.ndarray:
     if not have_ffmpeg():
         raise RuntimeError("click removal needs FFmpeg (e.g. 'sudo apt install ffmpeg')")
     t = CLICK_THRESHOLDS[int(min(level, 5))]
-    return (x - _ffmpeg_filter(x, sr, f"adeclick=t={t}")).astype(np.float32)
+    # adeclick alters the first ~0.1 s it sees (its model has no history yet): give it a
+    # mirrored lead-in and tail, then drop them
+    pad = min(len(x) - 1, int(0.25 * sr))
+    xp = np.concatenate([x[pad:0:-1], x, x[-2:-pad - 2:-1]]) if pad > 0 else x
+    y = _ffmpeg_filter(xp, sr, f"adeclick=t={t}")[pad:pad + len(x)]
+    return (x - y).astype(np.float32)
 
 
 def count_events(removed: np.ndarray, sr: int, eps: float = 1e-6) -> int:
@@ -201,8 +210,11 @@ def _istft(X: np.ndarray, n: int):
 
 
 def noise_profile(mono: np.ndarray, sr: int, chunk_seconds: float = 60.0) -> np.ndarray:
-    """Noise power per STFT bin: the 10th percentile of power over time, computed per
-    chunk and combined by median, so long files need little memory."""
+    """Noise power per STFT bin, learned from the quiet gaps: in each chunk, the quietest
+    tenth of the time (judged over ~0.3 s, so the troughs inside a phrase don't count) is
+    averaged; chunks are combined by median, so long files need little memory and a
+    few loud chunks don't matter. Digital silence is ignored."""
+    from scipy.ndimage import median_filter, percentile_filter, uniform_filter1d
     n = len(mono)
     step = int(chunk_seconds * sr)
     profs = []
@@ -211,14 +223,18 @@ def noise_profile(mono: np.ndarray, sr: int, chunk_seconds: float = 60.0) -> np.
         if len(seg) < _NFFT * 4 and profs:
             break
         P = np.abs(_stft(seg)) ** 2
-        profs.append(np.percentile(P, _NOISE_PCTL, axis=1))
-    # the 10th percentile of a noise-only band is ~0.105 x its mean power (exponential
-    # distribution of power in one bin): correct for that bias
-    prof = np.median(np.array(profs), axis=0) / 0.1054
+        e = median_filter(P.sum(axis=0), _GAP_FRAMES, mode="nearest")
+        live = e > 1e-12
+        if not live.any():
+            continue
+        quiet = live & (e <= np.percentile(e[live], _GAP_PCTL))
+        profs.append(P[:, quiet].mean(axis=1))
+    if not profs:
+        return np.full(_NFFT // 2 + 1, 1e-20)
+    prof = np.median(np.array(profs), axis=0)
     # Hiss is a smooth, broadband floor; tanpura, a held Sa or hum are narrow peaks that
-    # also sit in every frame. Take a low envelope across frequency (20th percentile within
+    # also sit in the gaps. Take a low envelope across frequency (20th percentile within
     # +-100 Hz), so those peaks are NOT counted as noise and are left alone.
-    from scipy.ndimage import percentile_filter, uniform_filter1d
     width = max(3, int(round(200.0 / (sr / _NFFT))) | 1)
     db = 10 * np.log10(prof + 1e-30)
     db = uniform_filter1d(percentile_filter(db, 20, size=width, mode="nearest"), width, mode="nearest")
@@ -240,11 +256,12 @@ def hiss_gain(mono: np.ndarray, noise: np.ndarray) -> np.ndarray:
     return G
 
 
-def remove_hiss(x: np.ndarray, sr: int, noise: np.ndarray) -> np.ndarray:
-    """Return the hiss component at full strength. The gain is computed on the mid
+def remove_hiss(x: np.ndarray, sr: int, noise: np.ndarray, floor_db: float = 0.0) -> np.ndarray:
+    """Return the hiss component at full strength. `floor_db` raises (or lowers) the learned
+    noise level: higher = more is treated as noise. The gain is computed on the mid
     (L+R)/2 signal and applied to every channel, so the stereo image is kept."""
     mono = x.mean(axis=1)
-    G = hiss_gain(mono, noise)
+    G = hiss_gain(mono, noise * 10 ** (floor_db / 10))
     out = np.empty_like(x)
     for c in range(x.shape[1]):
         X = _stft(x[:, c].astype(np.float64))
@@ -258,12 +275,15 @@ class Settings:
     hum: float = DEFAULTS["hum"]
     clicks: int = DEFAULTS["clicks"]
     hiss: float = DEFAULTS["hiss"]
+    floor: float = DEFAULTS["floor"]
 
     def validate(self) -> "Settings":
         if not 0 <= self.hum <= 1 or not 0 <= self.hiss <= 1:
             raise ValueError("hum and hiss strengths must be between 0 and 1")
         if self.clicks not in range(6):
             raise ValueError("clicks must be 0 (off) to 5")
+        if not FLOOR_RANGE[0] <= self.floor <= FLOOR_RANGE[1]:
+            raise ValueError(f"noise floor must be between {FLOOR_RANGE[0]:+.0f} and {FLOOR_RANGE[1]:+.0f} dB")
         return self
 
 
@@ -290,16 +310,16 @@ def analyse(x: np.ndarray, sr: int) -> Analysis:
 
 
 def components(x: np.ndarray, an: Analysis, clicks_levels=(1, 2, 3, 4, 5),
-               hiss_after_clicks: int = DEFAULTS["clicks"]):
+               hiss_after_clicks: int = DEFAULTS["clicks"], floors=FLOOR_STEPS):
     """Removed components of a (short) stereo/mono clip, for the audition page:
-    hum (full strength), clicks per level (after full hum removal), hiss (full strength,
-    after full hum removal and the default click level)."""
+    hum (full strength), clicks per level (after full hum removal), hiss per noise floor
+    (full strength, after full hum removal and the default click level)."""
     sr = an.sr
     r_hum = remove_hum(x, sr, an.hum)
     x1 = x - r_hum
     r_clicks = {lv: remove_clicks(x1, sr, lv) for lv in clicks_levels} if have_ffmpeg() else {}
     x2 = x1 - r_clicks.get(hiss_after_clicks, np.zeros_like(x1))
-    r_hiss = remove_hiss(x2, sr, an.noise)
+    r_hiss = {fl: remove_hiss(x2, sr, an.noise, fl) for fl in floors}
     return r_hum, r_clicks, r_hiss
 
 
@@ -312,7 +332,7 @@ def process(x: np.ndarray, an: Analysis, st: Settings) -> np.ndarray:
     if st.clicks > 0:
         y = y - remove_clicks(y, sr, st.clicks)
     if st.hiss > 0:
-        y = y - st.hiss * remove_hiss(y, sr, an.noise)
+        y = y - st.hiss * remove_hiss(y, sr, an.noise, st.floor)
     return y.astype(np.float32)
 
 
@@ -333,11 +353,13 @@ def process_file(x: np.ndarray, an: Analysis, st: Settings, block_seconds: float
         yield s, y[s - a:s - a + (e - s)]
 
 
-def settings_record(st: Settings, an: Analysis, source: str, version: str, outputs: dict) -> dict:
+def settings_record(st: Settings, an: Analysis, source: str, version: str, outputs: dict,
+                    auto: dict | None = None) -> dict:
     return {
         "format": "swaralab-clean", "format_version": FORMAT_VERSION,
         "tool_version": version, "source": source,
         "settings": asdict(st),
+        "auto": auto,
         "click_threshold": CLICK_THRESHOLDS.get(st.clicks),
         "analysis": an.summary(),
         "outputs": outputs,
@@ -383,21 +405,94 @@ def speed_hint(hum: Hum) -> str | None:
             f"({abs(hum.f0 / hum.mains_hz - 1) * 100:.1f} % too {'slow' if c < 0 else 'fast'}).")
 
 
+# ---------------------------------------------------------------------------- auto
+def _music_power(mono: np.ndarray, sr: int, chunk_seconds: float = 60.0) -> float:
+    """Typical power of the music (median of the louder half of the STFT frames), on the
+    same scale as the noise profile."""
+    step = int(chunk_seconds * sr)
+    e = np.concatenate([(np.abs(_stft(mono[s:s + step])) ** 2).sum(axis=0)
+                        for s in range(0, len(mono), step) if len(mono[s:s + step]) >= _NFFT])
+    return float(np.median(e[e >= np.percentile(e, 50)]))
+
+
+def _pieces(n: int, sr: int, count: int = 6, seconds: float = 20.0):
+    """Up to `count` stretches spread over the file (start, end) in samples."""
+    plen = int(seconds * sr)
+    if n <= count * plen:
+        return [(0, n)]
+    return [(int(a), int(a) + plen) for a in np.linspace(0, n - plen, count)]
+
+
+def click_counts(x: np.ndarray, sr: int, hum: Hum, levels=(1, 2, 3, 4, 5)) -> dict:
+    """Audible click repairs per minute at each level, from a few stretches of the file."""
+    counts, minutes = {lv: 0 for lv in levels}, 0.0
+    edge = int(0.3 * sr)
+    for a, b in _pieces(len(x), sr):
+        seg = x[a:b]
+        seg = seg - remove_hum(seg, sr, hum)
+        if len(seg) < 4 * edge:
+            continue
+        minutes += (len(seg) - 2 * edge) / sr / 60
+        for lv in levels:
+            r = np.abs(remove_clicks(seg, sr, lv)).max(axis=1)[edge:-edge]
+            counts[lv] += count_events((r > _CLICK_AUDIBLE)[:, None].astype(np.float32), sr)
+    return {lv: round(c / minutes) if minutes else 0 for lv, c in counts.items()}
+
+
+def suggest(x: np.ndarray, an: Analysis) -> dict:
+    """Suggested settings for this recording, with the reason for each, to be fine-tuned
+    by ear. Hum: on when found. Clicks: the highest level before the number of repairs
+    jumps (real clicks are found at every level; music caught as clicks grows fast).
+    Hiss: strength and noise floor from how loud the noise is next to the music."""
+    sr = an.sr
+    mono = x.mean(axis=1) if x.ndim == 2 else x
+    st, why = Settings(), {}
+    h = an.hum
+    st.hum = 1.0 if h.harmonics else 0.0
+    why["hum"] = (f"Mains hum found at {h.mains_hz:.0f} Hz with {len(h.harmonics)} overtone(s)."
+                  if h.harmonics else "No mains hum found.")
+    noise_rel = 10 * np.log10(an.noise.sum() / max(_music_power(mono, sr), 1e-30) + 1e-30)
+    st.hiss = round(float(np.clip((noise_rel + 38) / 22, 0, 0.8)), 1)
+    st.floor = 4.0 if noise_rel > -24 else 0.0
+    loud = "loud" if noise_rel > -24 else "noticeable" if noise_rel > -32 else "faint"
+    why["hiss"] = f"The noise floor is {-noise_rel:.0f} dB below the music ({loud})."
+    counts = click_counts(x, sr, h) if have_ffmpeg() else {}
+    level = 0
+    if counts.get(1, 0) >= 10:
+        prev = 0
+        for lv in sorted(counts):
+            if lv > 1 and counts[lv] > 2 * prev + 10:
+                break
+            level, prev = lv, counts[lv]
+    st.clicks = level
+    if not counts:
+        why["clicks"] = "FFmpeg not found: clicks not checked."
+    elif level == 0:
+        why["clicks"] = f"Few clicks found ({counts.get(1, 0)} a minute)."
+    else:
+        why["clicks"] = (f"About {counts[level]} clicks a minute; above level {level} the "
+                         f"music itself starts to be taken as clicks." if level < 5 else
+                         f"About {counts[level]} clicks a minute at every level.")
+    return {"settings": asdict(st), "why": why, "noise_db": round(float(noise_rel), 1),
+            "clicks_per_minute": counts}
+
+
 # ------------------------------------------------------------------------ audition
-def _flac_b64(sig: np.ndarray, sr: int) -> tuple[str, float]:
-    """24-bit FLAC (base64) of a signal normalised to its peak; returns (b64, scale)."""
+def _flac_b64(sig: np.ndarray, sr: int, subtype: str = "PCM_24") -> tuple[str, float]:
+    """FLAC (base64) of a signal normalised to its peak; returns (b64, scale)."""
     import base64
     import io
     import soundfile as sf
     peak = float(np.abs(sig).max())
     scale = peak / 0.99 if peak > 0 else 1.0
     buf = io.BytesIO()
-    sf.write(buf, (sig / scale).astype(np.float32), sr, format="FLAC", subtype="PCM_24")
+    sf.write(buf, (sig / scale).astype(np.float32), sr, format="FLAC", subtype=subtype)
     return base64.b64encode(buf.getvalue()).decode("ascii"), scale
 
 
 def build_audition(x: np.ndarray, an: Analysis, start: float, length: float, input_name: str,
-                   out_path, *, title: str = "", version: str = "", defaults: Settings | None = None) -> dict:
+                   out_path, *, title: str = "", version: str = "", defaults: Settings | None = None,
+                   auto: dict | None = None) -> dict:
     """Write the audition page for a clip [start, start+length) and return a small report."""
     sr = an.sr
     n = len(x)
@@ -411,12 +506,15 @@ def build_audition(x: np.ndarray, an: Analysis, start: float, length: float, inp
     r_hum, r_clicks, r_hiss = components(clip, an)
     cut = slice(a - pa, a - pa + (b - a))
     tracks = {}
-    for key, sig in [("orig", clip), ("hum", r_hum), ("hiss", r_hiss)] + \
+    for key, sig in [("orig", clip), ("hum", r_hum)] + \
+                    [(f"hiss{fl}", r) for fl, r in r_hiss.items()] + \
                     [(f"clicks{lv}", r) for lv, r in r_clicks.items()]:
         s = sig[cut]
         if key != "orig" and not np.any(s):
             continue
-        b64, scale = _flac_b64(s, sr)
+        # the removed parts are mixed in far below the original: 16 bits keep them exact
+        # to ~-80 dB of their own level and make the page 2-3x smaller
+        b64, scale = _flac_b64(s, sr, "PCM_24" if key == "orig" else "PCM_16")
         tracks[key] = {"flac": b64, "scale": scale}
     minutes = (b - a) / sr / 60
     st = defaults or Settings()
@@ -425,6 +523,8 @@ def build_audition(x: np.ndarray, an: Analysis, start: float, length: float, inp
         "sr": sr, "channels": clip.shape[1], "duration": n / sr,
         "clip_start": a / sr, "clip_end": b / sr,
         "defaults": asdict(st),
+        "auto": auto,
+        "floors": list(r_hiss),
         "hum": asdict(an.hum),
         "click_events": {lv: round(count_events(r[cut], sr) / minutes) for lv, r in r_clicks.items()},
         "info": [h for h in [speed_hint(an.hum)] if h] +
