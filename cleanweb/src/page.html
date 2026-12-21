@@ -66,7 +66,7 @@
       </div>
     </div>
     <div class="row"><label class="note"><input type="checkbox" id="boost"> Make “Removed” 4× louder</label></div>
-    <div class="note">“Removed” is what the clean-up takes out. If you can hear music in it, a setting is too strong.</div>
+    <div class="note"><b>Cleaned</b> is the result. <b>Original</b> is the recording as it was. <b>Removed</b> lets you hear only what is being taken out. It should sound like buzz, ticks or “shhh”. If you can hear music in it, turn the last slider you moved down a little.</div>
 
     <div class="why" id="why"></div>
     <div class="row wrap"><button id="auto">Auto settings</button></div>
@@ -79,17 +79,17 @@
     <div class="step">
       <div class="row"><span class="name">Clicks and crackle</span><span class="val" id="v-clicks"></span></div>
       <input type="range" id="s-clicks" min="0" max="5" step="1">
-      <div class="note">Higher levels catch fainter clicks, but also sharp plucks, tabla strokes and consonants.</div>
+      <div class="note">Short ticks and pops, like dust on a record. Off means nothing is touched. Go up one level at a time while listening to “Removed”. Stop at the level just before tabla strokes, sitar plucks or sounds like “t” and “k” start to appear there.</div>
     </div>
     <div class="step">
       <div class="row"><span class="name">Hiss</span><span class="val" id="v-hiss"></span></div>
       <input type="range" id="s-hiss" min="0" max="100" step="5">
-      <div class="note">Turns down the steady background noise, never to silence. Too much can make it sound watery.</div>
+      <div class="note">The steady “shhh” in the background, like tape noise. Higher means less hiss. Too high makes the music sound dull or bubbly, as if under water. If that happens, bring it back down until the music sounds natural again.</div>
     </div>
     <div class="step">
       <div class="row"><span class="name">Noise floor</span><span class="val" id="v-floor"></span></div>
       <input type="range" id="s-floor" min="-6" max="12" step="1">
-      <div class="note">How loud the noise is taken to be. Raise it if hiss remains between phrases. Lower it if the music sounds thin.</div>
+      <div class="note">Works together with Hiss. Hiss sets <i>how much</i> to remove. Noise floor sets <i>what counts as hiss</i>. Move it up if you still hear “shhh” in the pauses between phrases. Move it down if soft notes, the tanpura or the ends of notes sound thin or cut off.</div>
     </div>
   </div>
 
@@ -177,11 +177,12 @@ $('file').onchange = async () => {
       workletReady = true;
     }
     busy(null);
-    $('why').textContent = `Auto picked these settings: ${why.hum} ${why.clicks} ${why.hiss} (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+    $('why').textContent = `Auto has set the sliders for this recording. ${why.hum} ${why.clicks} ${why.hiss} Press Play and listen. Then adjust by ear if you like. “Auto settings” brings these back.`;
     const hasHum = an.hum.harmonics.length;
     $('s-hum').disabled = !hasHum; $('st-hum').classList.toggle('disabled', !hasHum);
-    $('n-hum').textContent = hasHum ? `${an.hum.mains} Hz mains hum (measured ${an.hum.f0} Hz) and overtones ${an.hum.harmonics.join(', ')}. Very narrow cuts, so the music around them stays.`
-      : 'No mains hum found in this recording.';
+    $('n-hum').textContent = (hasHum ? `Found in this recording: a ${an.hum.mains} Hz electrical hum. `
+      : 'No electrical hum found in this recording, so this slider is off. ') +
+      'Hum is a low, steady buzz from the mains power, like a fan or a fridge. 100 % removes it completely. Only the buzz is taken out; the music around it is kept.';
     Object.assign(S, auto); mode = 'clean'; offset = 0;
     $('c-tune').classList.remove('hidden'); $('c-save').classList.remove('hidden');
     show(); tickUI();

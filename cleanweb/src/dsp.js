@@ -436,12 +436,12 @@ const SLClean = (() => {
     // real clicks are found at every level; music taken for clicks grows with the level:
     // go up while the count stays close to what level 1 finds
     if (counts[1] >= 10) for (let lv = 1; lv <= 5 && counts[lv] <= 1.5 * counts[1] + 10; lv++) st.clicks = lv;
+    const loud = noiseDb > -24 ? 'a lot of' : noiseDb > -32 ? 'some' : 'very little';
     const why = {
-      hum: hum.harmonics.length ? `Mains hum at ${hum.mains} Hz with ${hum.harmonics.length} overtone${hum.harmonics.length > 1 ? 's' : ''}.` : 'No mains hum.',
-      clicks: st.clicks === 0 ? `Few clicks (${counts[1]} a minute).` :
-        st.clicks < 5 ? `About ${counts[st.clicks]} clicks a minute. Above level ${st.clicks} the music itself starts to be taken as clicks.` :
-          `About ${counts[5]} clicks a minute.`,
-      hiss: `Noise is ${Math.round(-noiseDb)} dB below the music (${noiseDb > -24 ? 'loud' : noiseDb > -32 ? 'noticeable' : 'faint'}).`,
+      hum: hum.harmonics.length ? `Hum: found an electrical buzz (${hum.mains} Hz), so it is removed.` : 'Hum: none found.',
+      clicks: st.clicks === 0 ? 'Clicks: hardly any, so this is off.' :
+        `Clicks: about ${counts[st.clicks]} a minute, set to level ${st.clicks}${st.clicks < 5 ? ' (higher levels would start to catch the music)' : ''}.`,
+      hiss: `Hiss: ${loud} background noise, so hiss is set to ${Math.round(st.hiss * 100)} %.`,
     };
     return { an, auto: st, why, noiseDb, counts };
   }
