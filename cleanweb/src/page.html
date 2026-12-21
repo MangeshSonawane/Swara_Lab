@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Swara Lab · Clean-up</title>
+<style>
+  :root { --bg:#fbfaf7; --ink:#1d1d1b; --quiet:#6b6a66; --line:#dcd9d2; --accent:#c2571a; --card:#fff; --soft:#f3efe8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1b1a; --ink:#ecebe7; --quiet:#a3a19b; --line:#3a3936; --card:#242422; --soft:#2d2c29; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:680px; margin:0 auto; padding:18px 14px 60px; }
+  h1 { font-size:21px; margin:0 0 2px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .sub { color:var(--quiet); font-size:13px; margin-bottom:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .row { display:flex; align-items:center; gap:10px; margin:8px 0; }
+  .wrap { flex-wrap:wrap; }
+  button, .btn { font:inherit; padding:9px 16px; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; }
+  button.primary, .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; border-right:1px solid var(--line); padding:8px 12px; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  input[type=range] { width:100%; accent-color:var(--accent); height:28px; }
+  input[type=file] { font:inherit; max-width:100%; }
+  .step { padding:10px 0 6px; border-top:1px solid var(--line); }
+  .step:first-of-type { border-top:0; padding-top:0; }
+  .name { font-weight:600; }
+  .val { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--accent); font-weight:600; }
+  .note { color:var(--quiet); font-size:13px; }
+  .time { font-variant-numeric:tabular-nums; color:var(--quiet); font-size:13px; white-space:nowrap; }
+  .why { background:var(--soft); border-radius:9px; padding:8px 10px; font-size:14px; margin-top:8px; }
+  .disabled { opacity:.45; }
+  .hidden { display:none !important; }
+  progress { width:100%; height:10px; accent-color:var(--accent); }
+  ol { margin:4px 0; padding-left:20px; } li { margin:2px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clean-up</h1>
+  <div class="sub">Swara Lab · removes hum, clicks and hiss from a recording · __VERSION__</div>
+
+  <div class="card" id="c-file">
+    <h2>1. Choose a recording</h2>
+    <input type="file" id="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus">
+    <div class="note" id="fileinfo">MP3, M4A, WAV, FLAC and most other audio files. Nothing is uploaded anywhere: it all happens on this device.</div>
+    <div id="busy" class="hidden"><progress id="busybar" max="1" value="0"></progress><div class="note" id="busytext"></div></div>
+  </div>
+
+  <div class="card hidden" id="c-tune">
+    <h2>2. Listen and adjust</h2>
+    <div class="row">
+      <button class="primary" id="play" style="min-width:92px">Play</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1">
+    </div>
+    <div class="row"><span class="time" id="time">0:00 / 0:00</span></div>
+    <div class="row wrap">
+      <div class="seg" id="mode">
+        <button data-m="clean" class="on">Cleaned</button>
+        <button data-m="orig">Original</button>
+        <button data-m="removed">Removed</button>
+      </div>
+    </div>
+    <div class="row"><label class="note"><input type="checkbox" id="boost"> Make “Removed” 4× louder</label></div>
+    <div class="note">“Removed” is what the clean-up takes out. If you can hear music in it, a setting is too strong.</div>
+
+    <div class="why" id="why"></div>
+    <div class="row wrap"><button id="auto">Auto settings</button></div>
+
+    <div class="step" id="st-hum">
+      <div class="row"><span class="name">Hum</span><span class="val" id="v-hum"></span></div>
+      <input type="range" id="s-hum" min="0" max="100" step="5">
+      <div class="note" id="n-hum"></div>
+    </div>
+    <div class="step">
+      <div class="row"><span class="name">Clicks and crackle</span><span class="val" id="v-clicks"></span></div>
+      <input type="range" id="s-clicks" min="0" max="5" step="1">
+      <div class="note">Higher levels catch fainter clicks, but also sharp plucks, tabla strokes and consonants.</div>
+    </div>
+    <div class="step">
+      <div class="row"><span class="name">Hiss</span><span class="val" id="v-hiss"></span></div>
+      <input type="range" id="s-hiss" min="0" max="100" step="5">
+      <div class="note">Turns down the steady background noise, never to silence. Too much can make it sound watery.</div>
+    </div>
+    <div class="step">
+      <div class="row"><span class="name">Noise floor</span><span class="val" id="v-floor"></span></div>
+      <input type="range" id="s-floor" min="-6" max="12" step="1">
+      <div class="note">How loud the noise is taken to be. Raise it if hiss remains between phrases. Lower it if the music sounds thin.</div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="c-save">
+    <h2>3. Clean the whole recording</h2>
+    <div class="note">Uses the settings above on the full file and saves it as a WAV file. The original is not changed.</div>
+    <div class="row wrap"><button class="primary" id="save">Clean and save</button><button id="cancel" class="hidden">Stop</button></div>
+    <div id="saving" class="hidden"><progress id="savebar" max="1" value="0"></progress><div class="note" id="savetext"></div></div>
+    <div class="row hidden" id="dl-row"><a class="btn primary" id="dl" download>Download</a><span class="note" id="dlinfo"></span></div>
+  </div>
+
+  <div class="note" id="err"></div>
+</main>
+<script id="dsp">
+__DSP__
+</script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const fmt = s => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, r = Math.floor(s % 60);
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0'); };
+
+const WORKLET = document.getElementById('dsp').textContent + `
+class SLProc extends AudioWorkletProcessor {
+  constructor(o) {
+    super();
+    const d = o.processorOptions;
+    this.e = new SLClean.Engine(sampleRate, d.nch, d.an);
+    this.e.set(d.params); this.e.reset(d.start);
+    this.port.onmessage = ev => { if (ev.data.params) this.e.set(ev.data.params); };
+  }
+  process(inputs, outputs) {
+    const o = outputs[0], len = o[0].length, i = inputs[0];
+    this.e.process(i && i.length ? i : [new Float32Array(len)], o, len);
+    return true;
+  }
+}
+registerProcessor('sl-clean', SLProc);`;
+
+let ctx, buf, an, auto, why, nch, sr, fileName = 'recording', workletReady = false;
+const S = { hum: 0, clicks: 0, hiss: 0, floor: 0 };
+let mode = 'clean', node = null, src = null, playing = false, startedAt = 0, offset = 0, dur = 0;
+
+function params() { return { ...S, mode, boost: $('boost').checked ? 4 : 1 }; }
+function send() { if (node) node.port.postMessage({ params: params() }); }
+function show() {
+  const hasHum = an && an.hum.harmonics.length;
+  $('v-hum').textContent = hasHum ? `${Math.round(S.hum * 100)} %` : 'none found';
+  $('v-clicks').textContent = S.clicks ? `level ${S.clicks} of 5` : 'off';
+  $('v-hiss').textContent = `${Math.round(S.hiss * 100)} %`;
+  $('v-floor').textContent = `${S.floor > 0 ? '+' : ''}${S.floor} dB`;
+  $('s-hum').value = Math.round(S.hum * 100); $('s-clicks').value = S.clicks;
+  $('s-hiss').value = Math.round(S.hiss * 100); $('s-floor').value = S.floor;
+  for (const b of $('mode').children) b.classList.toggle('on', b.dataset.m === mode);
+}
+function update() { show(); send(); }
+
+function busy(text, f) {
+  $('busy').classList.toggle('hidden', text === null);
+  if (text !== null) { $('busytext').textContent = text; $('busybar').value = f || 0; }
+}
+
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  stop();
+  $('err').textContent = '';
+  $('c-tune').classList.add('hidden'); $('c-save').classList.add('hidden'); $('dl-row').classList.add('hidden');
+  fileName = f.name.replace(/\.[^.]+$/, '');
+  try {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    busy('Reading the file…', 0);
+    const bytes = await f.arrayBuffer();
+    busy('Decoding the audio…', 0.05);
+    buf = await ctx.decodeAudioData(bytes);
+    nch = Math.min(2, buf.numberOfChannels); sr = buf.sampleRate; dur = buf.duration;
+    $('fileinfo').textContent = `${f.name} · ${fmt(dur)} · ${nch === 1 ? 'mono' : 'stereo'} · ${sr / 1000} kHz`;
+    const chs = Array.from({ length: nch }, (_, c) => buf.getChannelData(c));
+    const t0 = performance.now();
+    const r = await SLClean.analyse(chs, sr, (what, x) => busy(what + '…', x));
+    an = r.an; auto = r.auto; why = r.why;
+    if (!workletReady) {
+      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+      await ctx.audioWorklet.addModule(url);
+      workletReady = true;
+    }
+    busy(null);
+    $('why').textContent = `Auto picked these settings: ${why.hum} ${why.clicks} ${why.hiss} (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+    const hasHum = an.hum.harmonics.length;
+    $('s-hum').disabled = !hasHum; $('st-hum').classList.toggle('disabled', !hasHum);
+    $('n-hum').textContent = hasHum ? `${an.hum.mains} Hz mains hum (measured ${an.hum.f0} Hz) and overtones ${an.hum.harmonics.join(', ')}. Very narrow cuts, so the music around them stays.`
+      : 'No mains hum found in this recording.';
+    Object.assign(S, auto); mode = 'clean'; offset = 0;
+    $('c-tune').classList.remove('hidden'); $('c-save').classList.remove('hidden');
+    show(); tickUI();
+  } catch (e) {
+    busy(null);
+    $('err').textContent = 'Could not open this file: ' + (e && e.message || e);
+  }
+};
+
+function stop() {
+  if (src) { try { src.stop(); } catch (e) {} src.disconnect(); src = null; }
+  if (node) { node.disconnect(); node = null; }
+  playing = false; $('play').textContent = 'Play';
+}
+async function play(from) {
+  stop();
+  if (ctx.state === 'suspended') await ctx.resume();
+  offset = Math.min(Math.max(0, from), Math.max(0, dur - 0.05));
+  node = new AudioWorkletNode(ctx, 'sl-clean', {
+    numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [nch], channelCount: nch, channelCountMode: 'explicit',
+    processorOptions: { nch, an, params: params(), start: Math.round(offset * sr) },
+  });
+  src = ctx.createBufferSource(); src.buffer = buf;
+  src.connect(node); node.connect(ctx.destination);
+  const t0 = ctx.currentTime + 0.05;
+  src.start(t0, offset);
+  startedAt = t0 - offset; playing = true; $('play').textContent = 'Pause';
+}
+function position() {
+  if (!playing) return offset;
+  const lat = node ? (SLClean.sizes(sr).N + SLClean.sizes(sr).H) / sr : 0;
+  return Math.max(0, Math.min(dur, ctx.currentTime - startedAt - lat));
+}
+function pause() { offset = position(); stop(); }
+$('play').onclick = () => { playing ? pause() : play(offset >= dur - 0.1 ? 0 : offset); };
+$('seek').oninput = () => { const t = $('seek').value / 1000 * dur; playing ? play(t) : (offset = t, tickUI()); };
+function tickUI() {
+  if (!buf) return;
+  const t = position();
+  if (playing && t >= dur - 0.02) { stop(); offset = 0; }
+  $('time').textContent = `${fmt(t)} / ${fmt(dur)}`;
+  if (document.activeElement !== $('seek')) $('seek').value = Math.round(t / dur * 1000);
+}
+setInterval(tickUI, 200);
+
+for (const b of $('mode').children) b.onclick = () => { mode = b.dataset.m; update(); };
+$('boost').onchange = update;
+$('s-hum').oninput = () => { S.hum = $('s-hum').value / 100; update(); };
+$('s-clicks').oninput = () => { S.clicks = +$('s-clicks').value; update(); };
+$('s-hiss').oninput = () => { S.hiss = $('s-hiss').value / 100; update(); };
+$('s-floor').oninput = () => { S.floor = +$('s-floor').value; update(); };
+$('auto').onclick = () => { Object.assign(S, auto); update(); };
+document.addEventListener('keydown', e => {
+  if (!buf || (e.target.tagName === 'INPUT' && e.target.type !== 'range')) return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+});
+
+// ---- save: the same engine over the whole file, written as 16-bit WAV
+let cancelled = false;
+$('cancel').onclick = () => { cancelled = true; };
+$('save').onclick = async () => {
+  if (!buf) return;
+  cancelled = false;
+  $('save').disabled = true; $('cancel').classList.remove('hidden'); $('saving').classList.remove('hidden'); $('dl-row').classList.add('hidden');
+  const t0 = performance.now();
+  try {
+    const chs = Array.from({ length: nch }, (_, c) => buf.getChannelData(c));
+    const e = new SLClean.Engine(sr, nch, an);
+    const st = { ...S, mode: 'clean', boost: 1 };
+    e.set(st); e.reset(0);
+    const n = chs[0].length, L = e.latency, Q = 1 << 16;
+    const parts = [wavHeader(n, nch, sr)];
+    const outs = Array.from({ length: nch }, () => new Float32Array(Q));
+    let skip = L;   // the first L output samples are the engine's delay
+    for (let s = 0; s < n + L; s += Q) {
+      if (cancelled) throw new Error('stopped');
+      const m = Math.min(Q, n + L - s);
+      const ins = chs.map(ch => { if (s + m <= n) return ch.subarray(s, s + m); const a = new Float32Array(m); if (s < n) a.set(ch.subarray(s, n)); return a; });
+      e.process(ins, outs, m);
+      const a0 = Math.min(skip, m); skip -= a0;
+      const k = m - a0;
+      if (k > 0) {
+        const pcm = new Int16Array(k * nch);
+        for (let i = 0; i < k; i++) for (let c = 0; c < nch; c++) {
+          const v = Math.max(-1, Math.min(1, outs[c][a0 + i]));
+          pcm[i * nch + c] = Math.round(v * 32767);
+        }
+        parts.push(pcm);
+      }
+      $('savebar').value = Math.min(1, s / n);
+      $('savetext').textContent = `Cleaning… ${Math.round(100 * Math.min(1, s / n))} %`;
+      await new Promise(r => setTimeout(r, 0));
+    }
+    const blob = new Blob(parts, { type: 'audio/wav' });
+    const a = $('dl');
+    if (a.href) URL.revokeObjectURL(a.href);
+    a.href = URL.createObjectURL(blob);
+    const tag = `hum${Math.round(S.hum * 100)}_clicks${S.clicks}_hiss${Math.round(S.hiss * 100)}_floor${S.floor}`;
+    a.download = `${fileName}_clean.wav`;
+    $('dlinfo').textContent = `${(blob.size / 1e6).toFixed(0)} MB · done in ${((performance.now() - t0) / 1000).toFixed(0)} s · ${tag}`;
+    $('dl-row').classList.remove('hidden');
+    $('savetext').textContent = 'Done.';
+  } catch (err) {
+    $('savetext').textContent = err.message === 'stopped' ? 'Stopped.' : 'Failed: ' + err.message;
+  }
+  $('save').disabled = false; $('cancel').classList.add('hidden');
+};
+function wavHeader(n, ch, rate) {
+  const b = new DataView(new ArrayBuffer(44)), bytes = n * ch * 2;
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) b.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); b.setUint32(4, 36 + bytes, true); w(8, 'WAVE'); w(12, 'fmt ');
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, ch, true); b.setUint32(24, rate, true);
+  b.setUint32(28, rate * ch * 2, true); b.setUint16(32, ch * 2, true); b.setUint16(34, 16, true);
+  w(36, 'data'); b.setUint32(40, bytes, true);
+  return b.buffer;
+}
+})();
+</script>
+</body>
+</html>

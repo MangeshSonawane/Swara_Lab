@@ -1,0 +1,30 @@
+// node test/page.js AUDIOFILE [shot.png] : drive the built page headless
+const { chromium } = require('playwright');
+const fs = require('fs');
+(async () => {
+  const [file, shot] = process.argv.slice(2);
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const p = await b.newPage({ viewport: { width: 420, height: 900 }, deviceScaleFactor: shot ? 2 : 1, acceptDownloads: true });
+  const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto('http://127.0.0.1:8765/index.html');
+  await p.setInputFiles('#file', file);
+  await p.waitForSelector('#c-tune:not(.hidden)', { timeout: 300000 });
+  const why = await p.textContent('#why');
+  const vals = await p.evaluate(() => ['v-hum', 'v-clicks', 'v-hiss', 'v-floor'].map(i => document.getElementById(i).textContent));
+  await p.click('#play'); await p.waitForTimeout(1500);
+  const t1 = await p.textContent('#time');
+  await p.click('#mode button[data-m=removed]'); await p.waitForTimeout(300);
+  await p.fill('#s-hiss', '100'); await p.dispatchEvent('#s-hiss', 'input');
+  await p.click('#mode button[data-m=clean]');
+  await p.click('#auto');
+  await p.waitForTimeout(1000);
+  const t2 = await p.textContent('#time');
+  await p.click('#play');
+  const sr = await p.evaluate(() => new AudioContext().sampleRate);
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 600000 }).catch(() => null), (async () => { await p.click('#save'); await p.waitForSelector('#dl-row:not(.hidden)', { timeout: 600000 }); await p.click('#dl'); })()]);
+  if (dl) await dl.saveAs('/tmp/page_out.wav');
+  const info = await p.textContent('#dlinfo');
+  if (shot) await p.screenshot({ path: shot, fullPage: true });
+  console.log(JSON.stringify({ why, vals, t1, t2, ctxRate: sr, info, errs }, null, 1));
+  await b.close();
+})();

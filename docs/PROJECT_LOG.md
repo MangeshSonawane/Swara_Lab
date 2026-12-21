@@ -127,6 +127,14 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 
 ## 5. Log
 
+### 2026-12-21: Clean-up web page v1 (branch feature/cleanup_web)
+- User wants a page where any recording can be chosen, Auto picks settings, sliders change the sound live, and the whole file is cleaned and downloaded. Hosted at https://mangeshsonawane.github.io/swaralab/cleanup/ (built file only).
+- cleanweb/: src/dsp.js (engine + Auto analysis, no dependencies), src/page.html, build.py -> dist/index.html (38 kB). Everything runs on the device; nothing is uploaded.
+- Engine (same code live in an AudioWorklet and for Save, so the file is what was heard): hum = causal notches 0.5 Hz wide following a per-segment hum-frequency track; clicks = 2nd-difference detector against a robust local level (median of 64-sample block RMS over ~1000 samples), thresholds 20/13/9/6.5/4.5, repair by forward/backward Burg AR(24) interpolation, max 2.5 ms; hiss = STFT 4096/1024 gating like the Python tool (gain from the mid signal, stereo packed in one FFT). Latency N+H (107 ms at 48 kHz). All off = exact pass-through (null test 1e-16).
+- Auto: hum detection on a 3 kHz decimated copy (0.18 Hz Welch spectra) gives the same harmonics as Python on all 9 test clips; noise from quiet gaps and hiss/floor rule as v0.5.0; clicks = highest level whose count stays <= 1.5 x level-1 count + 10/min (needs >= 10/min at level 1). Synthetic clicks: 29-30/30 found at level 1 on flute, sitar, Bade Ghulam Ali. Hiss result within ~1 dB per band of the Python tool.
+- Speed (headless Chromium, cloud): 12-min MP3: Auto 7 s, Save 20 s (126 MB WAV). Save writes 16-bit WAV at the browser's sample rate (decodeAudioData resamples to it).
+- Limits: page must be served over http(s) (the worklet does not load from file://); output WAV only (MP3 later); hum notches are causal (not zero-phase as in Python).
+
 ### 2026-12-20: Clean-up v0.5.0: Auto settings, hiss fix (branch feature/cleanup_auto, local)
 - Ask: suggest settings automatically, then fine-tune by ear. Tested on 30 s clips of the four old recordings (taken from their audition pages) and five modern single-instrument clips as controls.
 - Hiss fix: the old noise floor (10th percentile over the whole file) sat 2-11 dB under the noise heard between phrases, so hiss at 100 % removed only 0.5-1.7 dB. Noise is now learned from the quiet gaps (quietest 10 % of each minute, judged over 0.3 s; digital silence ignored), with the same low envelope across frequency so tanpura partials are not "noise". New "noise floor" setting (`--floor`, -6..+12 dB; page slider 0/4/8/12) moves the learned level. Auto settings on the old clips now take 2-8 dB off the gaps, music bands -0 to -3 dB; modern clips untouched.
