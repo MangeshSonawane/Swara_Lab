@@ -91,6 +91,11 @@ Open the HTML in a browser: press play and a cursor follows the curve; click to 
 
 Made by Mangesh Sonawane, with Claude (Anthropic) as co-author.
 
+Thanks to:
+
+- **Farhan Amin**, for the vocal recordings used in testing.
+- **Kartik Deopujari**, for the violin recordings used in testing.
+
 ## Licence
 
 GPL-3.0-or-later (see `LICENSE`). Third-party components and their licences are listed in [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md).
