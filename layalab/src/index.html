@@ -37,9 +37,8 @@ canvas{display:block;width:100%}
 .wide{width:100%;margin-top:8px}
 .check{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:6px}.check input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--accent)}
 #fit{margin:12px 0 4px}
-#guess p{margin:8px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-color:var(--accent)}.chips small{color:var(--muted);font-size:13px}
-.laya{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.laya span{flex:1 1 100%}.laya button{flex:1}
-#hear p{margin:12px 0 8px}#hearlist,#seclist{display:grid;gap:8px}#hearlist button,#seclist button{text-align:left;line-height:1.35}#hearlist button[aria-current=true],#seclist button[aria-current=true]{border-color:var(--accent);border-width:2px}#hearlist small,#seclist small{display:block;color:var(--muted);font-size:14px}
+#say{font-size:20px;line-height:1.35;font-weight:600;margin:8px 0 0}#hint{margin:4px 0 0}#chips:not(:empty){margin-top:10px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-color:var(--accent)}.chips .more{border-color:var(--line);color:var(--muted)}.chips small{color:var(--muted);font-size:13px}
+#hearlist,#seclist{display:grid;gap:8px}#hearlist button,#seclist button{text-align:left;line-height:1.35}#hearlist button[aria-current=true],#seclist button[aria-current=true]{border-color:var(--accent);border-width:2px}#hearlist small,#seclist small{display:block;color:var(--muted);font-size:14px}
 .end{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .foot{color:var(--muted);font-size:13px;margin-top:20px}
 </style></head><body><main>
@@ -59,8 +58,11 @@ canvas{display:block;width:100%}
 <p class="small">If matras are shown where there is no tabla, or are missing where there is, go to the right moment and press one of these.</p>
 <div class="edit" style="grid-template-columns:1fr 1fr"><button id="from">Taal starts here</button><button id="to">Taal ends here</button></div>
 <button class="wide" id="auto" hidden>Find start and end by itself again</button>
+<p class="small">If the matras are counted at double or half the speed you feel, change that here.</p>
+<div class="edit" style="grid-template-columns:1fr 1fr"><button id="slow">Matras are half as fast</button><button id="fast">Matras are twice as fast</button></div>
 <button class="wide" id="clear">Remove all marks</button>
 </div>
+<div id="answer"><p id="say" role="status"></p><p class="small" id="hint"></p><div class="chips" id="chips"></div></div>
 <div class="taal"><label for="taal" id="taalname">Taal</label><select id="taal"></select><input id="matras" type="number" inputmode="numeric" min="2" max="64" aria-label="Number of matras" placeholder="Matras" hidden></div>
 <div class="stage">
 <div class="count"><span id="matra"></span><span id="of"></span></div>
@@ -69,13 +71,10 @@ canvas{display:block;width:100%}
 </div>
 <div class="play"><button id="back">Back 5 s</button><button id="play" class="main">Play</button><button id="fwd">On 5 s</button></div>
 <button id="mark">Mark sam</button>
-<div class="edit"><button id="prev" disabled>1 matra earlier</button><button id="next" disabled>1 matra later</button><button id="del" disabled>Remove sam</button></div>
+<div class="edit" id="samedit" hidden><button id="prev">1 matra earlier</button><button id="next">1 matra later</button><button id="del">Remove sam</button></div>
 <p id="fit" role="status"></p>
-<div id="hear" hidden><p></p><div class="chips" id="heard"></div></div>
 <button class="wide" id="force" hidden></button>
 <button class="wide" id="sec" hidden></button>
-<div id="guess" hidden><p></p><div class="chips" id="chips"></div></div>
-<div class="laya" id="laya" hidden><span id="speed"></span><button id="slow">Matras are half as fast</button><button id="fast">Matras are twice as fast</button></div>
 <label class="check"><input type="checkbox" id="click">Click on every matra while playing (higher click on sam)</label>
 <div id="found" hidden><h3>Cycles found in the recording</h3><div id="hearlist"></div><p class="small">Found by itself, so check by ear. Times are rough.</p></div>
 <div id="secs" hidden><h3>Sections</h3><div id="seclist"></div></div>

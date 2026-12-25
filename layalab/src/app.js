@@ -8,7 +8,7 @@ $('taal').innerHTML = '<option value="">Choose the taal</option>' + TAALS.map(t 
 // A sam: tap (when the button was pressed), at (moved to this moment by hand), t and beat (where it landed in D.beats).
 // A sam with sec starts a new section there; M.head belongs to the first section.
 const blank = () => ({ taal: '', matras: 0, factor: 1 }), fresh = () => ({ head: blank(), sams: [], raag: '', note: '', from: null, to: null });
-let file = null, buf = null, D = null, M = fresh(), ctx = null, src = null, pos = 0, t0 = 0, playing = false, sel = null, clickAt = 0, shown = -1, heard = null, last = '';
+let file = null, buf = null, D = null, M = fresh(), ctx = null, src = null, pos = 0, t0 = 0, playing = false, sel = null, clickAt = 0, shown = -1, heard = null, more = null, last = '';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 
 // ---- tracker
@@ -79,9 +79,26 @@ function guesses(i, q) { const s = placed(q[i]); if (s.length < 2) return []; co
   for (const n of new Set(TAALS.map(t => t[1]))) for (const [f, how] of [[1, ''], [2, 'matras half as fast'], [.5, 'matras twice as fast']]) { const span = n * f; if (span % 1) continue; const ok = g.filter(v => v % span == 0).length; if (ok * 2 < g.length || !ok) continue; const exact = g.filter(v => v == span).length / g.length; if (f != 1 && !exact) continue; out.push({ n, f, how, ok, of: g.length, score: ok / g.length + alike(span, a, z) + .3 * exact - (f == 1 ? 0 : 1) }); }
   return out.sort((a, b) => b.score - a.score).filter((g, i, a) => a.findIndex(x => x.n == g.n) == i).slice(0, 4); }
 
-// ---- everything written below the strip
+// ---- what is written above and below the strip
 const speed = (a, z) => { const b = D.beats, w = Math.min(18, z - a); if (w < 2) return ''; const f = i => Math.round(60 * w / (b[i + w] - b[i])), x = f(a), y = f(z - w); return Math.abs(x - y) < 3 ? `${x} matras a minute` : `${x} to ${y} matras a minute`; };
 function span(i, q) { const s = placed(q[i]), a = i ? q[i].beat : 0, z = q[i + 1] ? Math.min(q[i + 1].beat, D.beats.length - 1) : D.beats.length - 1, n = q[i].of.matras; return { a, z, cut: q[i + 1] && n && s.length ? ((z - s.at(-1).beat) % n + n) % n : 0 }; }
+// The answer at the top of the card: the listener's taal once chosen, before that what fits their sams or was found without them.
+function answer(q, i, h, r) {
+  const o = q[i].of, n = o.matras, s = placed(q[i]), laya = r && s.length && !busy ? speed(r.a, r.z).replace(' matras', '') : '', gaps = s.slice(1).map((x, j) => x.beat - s[j].beat); let say = '', hint = '', chips = [];
+  // before any cycle, or between two, the next one is shown; with sections only the one playing, as each has its own taal
+  const c = h || (q.length > 1 || s.length ? null : D.cycles.find(x => x.from > now()) || D.cycles.at(-1)), top = c?.readings[0], chip = (t, note, factor) => { const b = document.createElement('button'), e = document.createElement('small'); e.textContent = note == null ? '' : ` ${t[1]} matras${note}`; b.append(t[0], e); b.onclick = () => { o.taal = t[0]; o.matras = t[1]; o.factor = factor; edit(); }; return b; };
+  const heardChips = l => l.flatMap(x => TAALS.filter(t => t[1] == x.matras).map(t => chip(t, x == top ? null : ', ' + about(x), c.readings.find(y => y.matras == x.matras).laya[0] / x.laya[0])));
+  if (n) { const f = !laya && c && c.readings.find(x => x.matras == n); say = [o.taal == 'Other' ? '' : o.taal, `${n} matras`, laya || (f && !s.length ? about(f) : '')].filter(Boolean).join(', '); if (!M.sams.length) hint = 'Now play, and mark a sam to fill in the matras.'; }
+  else if (gaps.length) { say = `${[...new Set(gaps)].join(', ')} matras between your sams${laya ? ', ' + laya : ''}`; const G = guesses(i, q); hint = G.length ? 'These taals fit, best match first. Tap one to use it.' : 'No taal in my list fits. Check the marks, or choose Other.';
+    chips = G.flatMap(g => TAALS.filter(t => t[1] == g.n).map(t => chip(t, `${g.how ? ', ' + g.how : ''}${g.ok < g.of ? `, fits ${g.ok} of ${g.of} gaps` : ''}`, (o.factor || 1) * g.f))).slice(0, 8); }
+  else if (c) { say = `${top.matras} matras, ${laya || about(top)}${s.length ? '' : `, from ${clock(c.from)}`}${c.sure == 'high' ? '' : ', not sure'}`; hint = 'Found by itself. Tap the taal if you agree.'; chips = heardChips([top]);
+    const rest = heardChips(c.readings.slice(1, 3)); if (rest.length) { if (more == c || !chips.length) chips.push(...rest); else { const b = document.createElement('button'); b.className = 'more'; b.textContent = `More (${rest.length})`; b.onclick = () => { more = c; report(); }; chips.push(b); } } }
+  else if (s.length) { say = `Matras found${laya ? ', ' + laya : ''}`; hint = 'Choose the taal, or mark one more sam to see which taals fit.'; }
+  else { say = D.cycles.length ? 'No steady cycle found here' : 'No steady cycle found'; hint = 'Mark two sams to see which taals fit, or choose the taal.'; }
+  $('say').textContent = say; $('hint').textContent = hint; $('hint').hidden = !hint; $('chips').replaceChildren(...chips);
+  // until the taal is chosen the box never shrinks, so that the button for marking stays put while listening
+  const box = $('answer'); box.style.minHeight = n ? '' : Math.max(parseFloat(box.style.minHeight) || 0, box.offsetHeight) + 'px';
+}
 function report() {
   if (!D) return; const q = sections(), i = secAt(floorBeat(now())), o = q[i].of, n = o.matras, s = placed(q[i]), ready = D.beats.length > 0; shown = i;
   $('taalname').textContent = q.length > 1 ? `Taal, section ${i + 1}` : 'Taal'; if (document.activeElement != $('taal')) { $('taal').value = o.taal; $('matras').hidden = o.taal != 'Other'; if (document.activeElement != $('matras')) $('matras').value = o.matras || ''; }
@@ -91,22 +108,15 @@ function report() {
   else if (bad) m = `Between the sams at ${clock(s[k - 1].t)} and ${clock(bad.t)} I count ${bad.off.count} matras, which isn't a multiple of ${n}. If the mark is wrong, move it.${bad.off.canFit ? ' If both marks are right, make the matras fit.' : ''} If the sam really moved, start a new section there.`;
   else if (n && s.length == 1) m = "Matras filled in from your sam. Listen on and check that 1 keeps landing on sam. Mark another sam where it doesn't.";
   else if (n && s.length > 1) m = `All ${s.length} sams ${q.length > 1 ? 'in this section ' : ''}fit: every gap is a whole number of ${n}-matra cycles.`;
-  else if (s.length > 1) m = `Matras between your sams: ${s.slice(1).map((x, j) => x.beat - s[j].beat).join(', ')}.`;
-  else if (s.length) m = 'Matras found. Now choose the taal, or mark one more sam to see which taals fit.';
   $('fit').textContent = m; $('fit').className = bad ? 'warn' : '';
   $('force').hidden = !bad?.off.canFit; if (bad) { $('force').textContent = 'Both marks are right, make the matras fit'; $('force').onclick = () => { bad.force = true; edit(); }; }
-  const G = !busy && !n && ready ? guesses(i, q) : []; $('guess').hidden = busy || n > 0 || s.length < 2; $('guess').firstElementChild.textContent = G.length ? 'Taals that fit your sams, best match first. Tap one to use it.' : 'No taal in my list fits these gaps. Check the marks, or choose Other.';
-  $('chips').replaceChildren(...G.flatMap(g => TAALS.filter(t => t[1] == g.n).map(t => { const b = document.createElement('button'), e = document.createElement('small'); e.textContent = ` ${g.n} matras${g.how ? ', ' + g.how : ''}${g.ok < g.of ? `, fits ${g.ok} of ${g.of} gaps` : ''}`; b.append(t[0], e); b.onclick = () => { o.taal = t[0]; o.matras = t[1]; o.factor = (o.factor || 1) * g.f; edit(); }; return b; })).slice(0, 8));
-  const h = heard = cycleAt(now()), offer = h && !n && s.length < 2 && !busy; $('hear').hidden = !offer;
-  if (offer) { $('hear').firstElementChild.textContent = `${h.sure == 'high' ? 'I hear' : 'I may be hearing'} a cycle of ${h.readings[0].matras} matras here, ${about(h.readings[0])}. Tap the taal if you agree${s.length ? '' : ', then mark a sam'}.`;
-    $('heard').replaceChildren(...h.readings.slice(0, 3).flatMap(r => TAALS.filter(t => t[1] == r.matras).map(t => { const b = document.createElement('button'), e = document.createElement('small'); e.textContent = ` ${r.matras} matras${r == h.readings[0] ? '' : ', ' + about(r)}`; b.append(t[0], e);
-      b.onclick = () => { o.taal = t[0]; o.matras = t[1]; o.factor = h.readings.find(x => x.matras == r.matras).laya[0] / r.laya[0]; edit(); }; return b; }))); }
+  const h = heard = cycleAt(now()), r = ready ? span(i, q) : null; if (!busy || n) answer(q, i, h, r);
   $('found').hidden = !D.cycles.length; $('hearlist').replaceChildren(...D.cycles.map(x => { const b = document.createElement('button'), e = document.createElement('small'); b.setAttribute('aria-current', x == h); e.textContent = `${x.readings[0].matras} matras, ${about(x.readings[0])}${x.sure == 'high' ? '' : ', not sure'}`; b.append(`${clock(x.from)} to ${clock(x.to)}`, e); b.onclick = () => { sel = null; seek(Math.max(x.from, now() >= x.from && now() <= x.to ? now() : x.from)); report(); }; return b; }));
   const c = M.sams.includes(sel) ? sel : bad; $('sec').hidden = busy || !c || M.sams[0] == c; if (c) $('sec').textContent = c.sec ? `Join the section at ${clock(c.t)} to the one before` : `New section from the sam at ${clock(c.t)}`;
   $('sec').onclick = () => { if (c.sec) delete c.sec; else { const p = groups().find(g => g.sams.includes(c)).of, y = cycleAt(c.t); c.sec = y && p.matras && !y.readings.some(r => r.matras == p.matras) ? blank() : { ...p }; } delete c.force; sel = c; if (!playing) pos = c.t; edit(); };
-  const r = ready ? span(i, q) : null; $('laya').hidden = busy || !s.length; if (r) $('speed').textContent = speed(r.a, r.z); $('slow').disabled = (o.factor || 1) >= 16; $('fast').disabled = (o.factor || 1) <= .25;
+  $('slow').disabled = busy || !s.length || (o.factor || 1) >= 16; $('fast').disabled = busy || !s.length || (o.factor || 1) <= .25;
   $('secs').hidden = q.length < 2 || busy; if (q.length > 1 && !busy) $('seclist').replaceChildren(...q.map((x, j) => { const { a, z, cut } = span(j, q), b = document.createElement('button'), e = document.createElement('small'); b.setAttribute('aria-current', j == i); e.textContent = [speed(a, z), cut ? `last cycle is cut at ${cut} of ${x.of.matras} matras` : ''].filter(Boolean).join(', '); b.append(`${j + 1}. ${clock(D.beats[a])} to ${clock(D.beats[z])}, ${x.of.taal || 'taal not chosen'}`, e); b.onclick = () => { sel = null; seek(D.beats[a]); report(); }; return b; }));
-  const on = !busy && M.sams.includes(sel) && sel.beat != null; $('prev').disabled = $('next').disabled = !on; $('del').disabled = !M.sams.includes(sel); $('auto').hidden = M.from == null && M.to == null; $('from').disabled = $('to').disabled = !ready; $('keep').hidden = false; $('save').disabled = busy || !ready;
+  const on = M.sams.includes(sel); $('samedit').hidden = !on; $('prev').disabled = $('next').disabled = busy || !on || sel.beat == null; $('auto').hidden = M.from == null && M.to == null; $('from').disabled = $('to').disabled = !ready; $('keep').hidden = false; $('save').disabled = busy || !ready;
 }
 
 // ---- edits
@@ -127,10 +137,10 @@ $('raag').onchange = e => { M.raag = e.target.value.trim(); remember(); }; $('no
 { let d = null; const c = $('strip');
   c.onpointerdown = e => { c.setPointerCapture(e.pointerId); d = { x: e.clientX, p: now(), m: 0, was: playing }; };
   c.onpointermove = e => { if (!d) return; const dx = e.clientX - d.x; if (!d.m && Math.abs(dx) < 6) return; if (!d.m) { stop(); d.m = 1; } pos = Math.min(end() - .1, Math.max(0, d.p - dx * SPAN / c.clientWidth)); };
-  c.onpointerup = e => { if (!d) return; const q = d; d = null; if (q.m) { if (q.was) play(); return; } const r = c.getBoundingClientRect(), t = now() + (e.clientX - r.left - r.width / 2) * SPAN / r.width, s = M.sams.find(s => Math.abs((s.t ?? s.tap) - t) * r.width / SPAN < 26); if (s) { sel = s; report(); } else seek(t); };
+  c.onpointerup = e => { if (!d) return; const q = d; d = null; if (q.m) { if (q.was) play(); return; } const r = c.getBoundingClientRect(), t = now() + (e.clientX - r.left - r.width / 2) * SPAN / r.width, s = M.sams.find(s => Math.abs((s.t ?? s.tap) - t) * r.width / SPAN < 26); sel = s || null; report(); if (!s) seek(t); };
   c.onpointercancel = () => { if (d?.m && d.was) play(); d = null; };
   c.onkeydown = e => { const k = { ArrowLeft: -.1, ArrowRight: .1 }[e.key]; if (k) { e.preventDefault(); seek(now() + k); } };
-  $('over').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * file.duration); }; }
+  $('over').onclick = e => { sel = null; report(); const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * file.duration); }; }
 addEventListener('keydown', e => { if (/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName) || !D) return; if (e.key == ' ') { e.preventDefault(); $('play').click(); } if (e.key == 'm') $('mark').click(); });
 
 // ---- saving. The file has the same fields as the marks in the dataset.
@@ -168,7 +178,7 @@ $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; c
     const mono = new AudioBuffer({ length: y.length, sampleRate: RATE, numberOfChannels: 1 }); mono.copyToChannel(y, 0); if (y.length < RATE * 5) throw Error('it is shorter than 5 seconds');
     say('Listening for the strokes…'); while (busy) await new Promise(r => setTimeout(r, 50));
     const r = await ask({ audio: y }, [y.buffer], p => { if (no == opening) $('prog').value = p; }); if (no != opening) return;
-    file = { name: f.name, duration: mono.duration }; buf = mono; D = { ...r, beats: [], secs: [] }; M = fresh(); sel = null; pos = 0; shown = -1; $('raag').value = $('note').value = '';
+    file = { name: f.name, duration: mono.duration }; $('answer').style.minHeight = ''; buf = mono; D = { ...r, beats: [], secs: [] }; M = fresh(); sel = null; pos = 0; shown = -1; $('raag').value = $('note').value = '';
     const old = store.get(keyOf()); let n = 0; if (old) try { restore(old); n = M.sams.length; } catch { M = fresh(); }
     say(`${clock(file.duration)} long.${n ? ` Your ${n} mark${n > 1 ? 's' : ''} from last time ${n > 1 ? 'are' : 'is'} back.` : ''}`); if (n) pos = Math.max(0, M.sams[0].t - 3);
     $('saved').textContent = 'Your marks are also remembered on this device, for when you open the same recording again.'; $('lead').hidden = true; $('work').hidden = $('keep').hidden = false; await fill(); }
