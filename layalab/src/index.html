@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Layalab __REL__</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#16171a);--card:light-dark(#fff,#202226);--ink:light-dark(#1d1f23,#ecebe8);
+--muted:light-dark(#62656c,#a9acb3);--line:light-dark(#dcd8d0,#3a3d44);--accent:light-dark(#2f3f9e,#9aa6f5);--onaccent:light-dark(#fff,#14162a);
+--sam:light-dark(#c2410c,#fb923c);--onsam:light-dark(#fff,#2a1204);--stroke:light-dark(#8b90b8,#6d74a8);--warn:light-dark(#a33a12,#fdba74)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:26px;line-height:1.1;margin:4px 0 12px}h1 .ver{font-size:15px;font-weight:600;color:var(--muted);vertical-align:middle}
+.lead{color:var(--muted);margin:-6px 0 16px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 16px 14px;margin:0 0 14px}
+h2{font-size:18px;margin:10px 0 4px;display:flex;gap:8px;align-items:center}h2 .n{color:var(--sam)}
+h3{font-size:16px;margin:16px 0 6px}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.main{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
+.optbtn{margin-left:auto;font-size:14px;min-height:36px;padding:3px 10px;color:var(--accent)}.optbtn[aria-expanded=true]{border-color:var(--accent)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:4px 0;border-bottom:1px solid var(--line)}
+.row>span:first-child{flex:none}.row input[type=text]{flex:1;max-width:66%}.row input[type=file]{border:0;padding:6px 0;max-width:68%;font-size:15px}
+.opts{border:1px solid var(--line);border-radius:8px;padding:2px 12px 10px;margin:4px 0 6px}
+.small{font-size:14px;color:var(--muted);margin:8px 0 0}.warn{color:var(--warn);font-weight:600}
+progress{width:100%;height:10px}
+.taal{display:flex;gap:8px;align-items:center;margin:8px 0 12px}.taal select{flex:1}.taal input{width:96px}
+.stage{border-block:1px solid var(--line);margin-inline:-16px}
+.count{display:flex;align-items:center;justify-content:center;gap:10px;height:84px;font-variant-numeric:tabular-nums}
+#matra{font-size:68px;line-height:84px;font-weight:700}#matra:empty{display:none}#matra.sam{color:var(--sam)}#of{color:var(--muted);font-size:18px}
+canvas{display:block;width:100%}
+#strip{height:150px;touch-action:pan-y;cursor:grab}#over{height:56px;touch-action:pan-y;cursor:pointer;border-top:1px solid var(--line)}
+.play{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:8px;margin:12px 0 8px}
+#mark{width:100%;min-height:68px;font-size:21px;font-weight:700;background:var(--sam);border-color:var(--sam);color:var(--onsam)}
+.edit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.edit button{padding-inline:6px;line-height:1.25}
+.wide{width:100%;margin-top:8px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:6px}.check input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--accent)}
+#fit{margin:12px 0 4px}
+#guess p{margin:8px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-color:var(--accent)}.chips small{color:var(--muted);font-size:13px}
+.laya{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.laya span{flex:1 1 100%}.laya button{flex:1}
+#hear p{margin:12px 0 8px}#hearlist,#seclist{display:grid;gap:8px}#hearlist button,#seclist button{text-align:left;line-height:1.35}#hearlist button[aria-current=true],#seclist button[aria-current=true]{border-color:var(--accent);border-width:2px}#hearlist small,#seclist small{display:block;color:var(--muted);font-size:14px}
+.end{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.foot{color:var(--muted);font-size:13px;margin-top:20px}
+</style></head><body><main>
+<h1>Layalab <span class="ver">__REL__</span></h1>
+<p class="lead" id="lead">Open a recording to see its laya and how many matras its cycle has. Mark a sam and choose the taal, and all the matras are filled in. Everything runs on this device; nothing is uploaded.</p>
+
+<section class="card">
+<h2><span class="n">1</span> Recording</h2>
+<label class="row"><span>Audio file</span><input type="file" id="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg"></label>
+<p class="small" id="state" role="status">MP3, M4A, AAC, WAV, FLAC or OGG.</p>
+<progress id="prog" max="1" hidden></progress>
+</section>
+
+<section class="card" id="work" hidden>
+<h2><span class="n">2</span> Sam and taal <button class="optbtn" id="optbtn" aria-expanded="false" aria-controls="opts">⚙ Options</button></h2>
+<div class="opts" id="opts" hidden>
+<p class="small">If matras are shown where there is no tabla, or are missing where there is, go to the right moment and press one of these.</p>
+<div class="edit" style="grid-template-columns:1fr 1fr"><button id="from">Taal starts here</button><button id="to">Taal ends here</button></div>
+<button class="wide" id="auto" hidden>Find start and end by itself again</button>
+<button class="wide" id="clear">Remove all marks</button>
+</div>
+<div class="taal"><label for="taal" id="taalname">Taal</label><select id="taal"></select><input id="matras" type="number" inputmode="numeric" min="2" max="64" aria-label="Number of matras" placeholder="Matras" hidden></div>
+<div class="stage">
+<div class="count"><span id="matra"></span><span id="of"></span></div>
+<canvas id="strip" tabindex="0" aria-label="Strokes around the current position. Drag to move."></canvas>
+<canvas id="over" aria-label="Whole recording. Tap to jump."></canvas>
+</div>
+<div class="play"><button id="back">Back 5 s</button><button id="play" class="main">Play</button><button id="fwd">On 5 s</button></div>
+<button id="mark">Mark sam</button>
+<div class="edit"><button id="prev" disabled>1 matra earlier</button><button id="next" disabled>1 matra later</button><button id="del" disabled>Remove sam</button></div>
+<p id="fit" role="status"></p>
+<div id="hear" hidden><p></p><div class="chips" id="heard"></div></div>
+<button class="wide" id="force" hidden></button>
+<button class="wide" id="sec" hidden></button>
+<div id="guess" hidden><p></p><div class="chips" id="chips"></div></div>
+<div class="laya" id="laya" hidden><span id="speed"></span><button id="slow">Matras are half as fast</button><button id="fast">Matras are twice as fast</button></div>
+<label class="check"><input type="checkbox" id="click">Click on every matra while playing (higher click on sam)</label>
+<div id="found" hidden><h3>Cycles found in the recording</h3><div id="hearlist"></div><p class="small">Found by itself, so check by ear. Times are rough.</p></div>
+<div id="secs" hidden><h3>Sections</h3><div id="seclist"></div></div>
+</section>
+
+<section class="card" id="keep" hidden>
+<h2><span class="n">3</span> Save the marks</h2>
+<label class="row"><span>Raag</span><input id="raag" type="text" maxlength="60" placeholder="Optional"></label>
+<label class="row"><span>Note</span><input id="note" type="text" maxlength="400" placeholder="Optional"></label>
+<div class="end"><button id="save" class="main">Save marks to a file</button></div>
+<p class="small" id="saved" role="status">Your marks are also remembered on this device, for when you open the same recording again.</p>
+<label class="row"><span>Open saved marks</span><input type="file" id="open" accept=".json,application/json"></label>
+</section>
+<p class="foot">Layalab __REL__. Part of the same suite as Swara Lab.</p>
+</main>
+<script type="text/plain" id="wk">__WORKER__</script>
+<script>__APP__</script>
+</body></html>

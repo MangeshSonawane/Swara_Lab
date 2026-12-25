@@ -123,6 +123,22 @@ Status key: ☐ to do · ◐ in progress · ☑ done · ✕ dropped · 📌 pinn
 
 ## 5. Log
 
+### 2026-12-25: Layalab v3, Rupak listed first when it fits (branch feature/layalab)
+
+- First blind test on a new recording (Bageshri, Rakesh Chaurasia and Zakir Hussain, 45 min): v2 found the cycle but listed 14 matras ahead of 7. The taal is Rupak, from about 22:32. v3 lists 7 first when 14 pulses go by faster than 140 a minute, and stretches now take in the freer playing at their ends (start found at 22:30, was 23:45).
+
+### 2026-12-25: Layalab v2, laya and matra count found without marks (branch feature/layalab, local)
+
+- `layalab/src/cycle.js` lists the stretches with a steady cycle, its matras and its laya. The page offers the taals with that count and starts the tracker from that laya, also in the drut part of the Haldipur Durga where the tracker alone guessed half. The listener still marks the sam.
+- A new section where another cycle was found starts with no taal chosen, so the suggestions show.
+- Tracker may no longer slow down by more than 1.45 times in a section; starting from the last sam of Durga now holds back to the start.
+
+### 2026-12-25: Layalab v1, taal and sam marking page (branch feature/layalab, local)
+
+- New separate tool in the same suite, source in `layalab/`: open any recording, mark a sam, name the taal, matras filled in by a tracker that runs in the page. Taal suggestions from two or more sams, sections, marks saved in the dataset's format.
+- Light tracker rewritten: laya may only drift slowly. The matra slip in the Raag Durga tabla improvisation (5:20 to 5:45) is gone; with one sam it now slips only from 11:02. With all marked sams given, every sam lands on matra 1 in all four recordings. Details and limits: `layalab/README.md`.
+- Hosting: public repo `layalab`, new versions under `test/` first. Nothing pushed yet.
+
 ### 2026-12-09: Pitch curve merged (v0.3.0)
 - User checked `swaralab pitch` on their recordings: works satisfactorily for now; will iterate as they get familiar with it. `feature/pitch-curve` merged into `main` (--no-ff) with the user's OK.
 

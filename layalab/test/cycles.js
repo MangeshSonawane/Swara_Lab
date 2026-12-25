@@ -1,0 +1,4 @@
+// Prints the cycles found in 16-bit mono 22050 Hz wav files. Usage: node test/cycles.js file.wav ...
+const T=require('../src/tracker.js'),C=require('../src/cycle.js'),fs=require('fs');for(const f of process.argv.slice(2)){const b=fs.readFileSync(f),h=44;const n=(b.length-h)/2,y=new Float32Array(n);for(let i=0;i<n;i++)y[i]=b.readInt16LE(h+2*i)/32768;
+let t=Date.now();const o=T.onsets(y),t1=Date.now()-t;t=Date.now();const r=C.findCycles(o,T.FPS);const ck=s=>`${s/60|0}:${String(Math.round(s%60)).padStart(2,0)}`;
+console.log(f.replace(/.*\//,''),`onsets ${t1} ms, cycles ${Date.now()-t} ms`);console.log('  windows',r.windows.map(w=>w.n+':'+w.lead.toFixed(2)).join(' '));for(const c of r.cycles)console.log('  =>',ck(c.from/T.FPS),'-',ck(c.to/T.FPS),'pulses',c.pulses,'lead',c.lead.toFixed(2),c.sure,c.readings.map(x=>`${x.matras} @${x.laya.map(Math.round).join('-')}`).join(' | '))}
