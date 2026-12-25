@@ -4,7 +4,7 @@ Open-source tools for Indian classical music practice. *(Working name.)*
 
 **First tool: tonic (Sa) conversion.** It shifts a recording from one Sa to another without changing its tempo. For example, it can move a C# vocal piece to D# or E to play along on the flute.
 
-Status: early prototype (command line + Python library). See [`docs/PROJECT_LOG.md`](docs/PROJECT_LOG.md) for decisions, tasks and progress.
+Status: early prototype (command line + Python library). See [`docs/PROJECT_LOG.md`](docs/PROJECT_LOG.md) for decisions, tasks and progress. What changed in each version, and which bugs were fixed, is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Quick start (Linux / WSL2 Ubuntu)
 
