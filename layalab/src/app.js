@@ -8,7 +8,7 @@ $('taal').innerHTML = '<option value="">Choose the taal</option>' + TAALS.map(t 
 // A sam: tap (when the button was pressed), at (moved to this moment by hand), t and beat (where it landed in D.beats).
 // A sam with sec starts a new section there; M.head belongs to the first section.
 const blank = () => ({ taal: '', matras: 0, factor: 1 }), fresh = () => ({ head: blank(), sams: [], raag: '', note: '', from: null, to: null });
-let file = null, buf = null, D = null, M = fresh(), ctx = null, src = null, pos = 0, t0 = 0, playing = false, sel = null, clickAt = 0, shown = -1, heard = null, more = null, last = '';
+let file = null, buf = null, D = null, M = fresh(), ctx = null, src = null, pos = 0, t0 = 0, playing = false, sel = null, clickAt = 0, shown = -1, heard = null, more = null, passed = '', last = '';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 
 // ---- tracker
@@ -58,7 +58,7 @@ colours(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', 
 const sheet = c => { const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (c.width != Math.round(w * d) || c.height != Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; };
 function draw() {
   requestAnimationFrame(draw); if (!D) return; let t = now(); if (playing && t >= end() - .02) { stop(); t = pos; }
-  const q = sections(), bi = floorBeat(t); if (secAt(bi) != shown || cycleAt(t) != heard) report();
+  const q = sections(), bi = floorBeat(t); const side = M.sams.includes(sel) ? '' : M.sams.filter(s => at(s) < t).length; if (secAt(bi) != shown || cycleAt(t) != heard || side !== passed) { passed = side; report(); }
   const inside = D.beats.length && t > D.beats[0] - .02 && t < D.beats.at(-1) + 2, c = inside ? count(bi, q) : 0, txt = c ? String(c) : ''; if (txt != last) { last = txt; $('matra').textContent = txt; $('matra').className = c == 1 ? 'sam' : ''; }
   let [g, w, h] = sheet($('strip')); const x = s => w / 2 + (s - t) * w / SPAN, a = t - SPAN / 2, z = t + SPAN / 2, base = h - 26;
   g.fillStyle = C.stroke; for (let k = Math.max(0, Math.floor(a / D.step)), e = Math.min(D.strokes.length, Math.ceil(z / D.step)); k < e; k++) { const v = D.strokes[k] / 99 * (base - 34); g.fillRect(x(k * D.step), base - v, Math.max(1.5, w / SPAN * D.step - .6), v); }
@@ -116,16 +116,22 @@ function report() {
   $('sec').onclick = () => { if (c.sec) delete c.sec; else { const p = groups().find(g => g.sams.includes(c)).of, y = cycleAt(c.t); c.sec = y && p.matras && !y.readings.some(r => r.matras == p.matras) ? blank() : { ...p }; } delete c.force; sel = c; if (!playing) pos = c.t; edit(); };
   $('slow').disabled = busy || !s.length || (o.factor || 1) >= 16; $('fast').disabled = busy || !s.length || (o.factor || 1) <= .25;
   $('secs').hidden = q.length < 2 || busy; if (q.length > 1 && !busy) $('seclist').replaceChildren(...q.map((x, j) => { const { a, z, cut } = span(j, q), b = document.createElement('button'), e = document.createElement('small'); b.setAttribute('aria-current', j == i); e.textContent = [speed(a, z), cut ? `last cycle is cut at ${cut} of ${x.of.matras} matras` : ''].filter(Boolean).join(', '); b.append(`${j + 1}. ${clock(D.beats[a])} to ${clock(D.beats[z])}, ${x.of.taal || 'taal not chosen'}`, e); b.onclick = () => { sel = null; seek(D.beats[a]); report(); }; return b; }));
-  const on = M.sams.includes(sel); $('samedit').hidden = !on; $('prev').disabled = $('next').disabled = busy || !on || sel.beat == null; $('auto').hidden = M.from == null && M.to == null; $('from').disabled = $('to').disabled = !ready; $('keep').hidden = false; $('save').disabled = busy || !ready;
+  const on = M.sams.includes(sel); $('samedit').hidden = !on; $('samnav').hidden = !M.sams.length; $('samno').textContent = on ? `Sam ${M.sams.indexOf(sel) + 1} of ${M.sams.length}, ${clock(at(sel))}` : `${M.sams.length} sam${M.sams.length > 1 ? 's' : ''} marked`; $('samback').disabled = !before(); $('samfwd').disabled = !after(); $('prev').disabled = $('next').disabled = busy || !on || sel.beat == null; $('auto').hidden = M.from == null && M.to == null; $('from').disabled = $('to').disabled = !ready; $('keep').hidden = false; $('save').disabled = busy || !ready;
 }
 
 // ---- edits
 const edit = () => { remember(); fill(); };
+const at = s => s.t ?? s.at ?? s.tap, nearest = (t, max) => M.sams.reduce((a, s) => Math.abs(at(s) - t) <= (a ? Math.abs(at(a) - t) : max) ? s : a, null);
+// after moving through the recording: the sam at the line is the one to correct, and one that has left the screen is let go
+const settle = () => { const t = now(); sel = nearest(t, .5) || (M.sams.includes(sel) && Math.abs(at(sel) - t) < SPAN / 2 ? sel : null); report(); };
+const goTo = s => { if (!s) return; stop(); sel = s; pos = at(s); report(); };
+const before = () => { const t = M.sams.includes(sel) ? at(sel) : now(); return M.sams.findLast(s => s != sel && at(s) < t); }, after = () => { const t = M.sams.includes(sel) ? at(sel) : now(); return M.sams.find(s => s != sel && at(s) > t); };
+$('samback').onclick = () => goTo(before()); $('samfwd').onclick = () => goTo(after());
 $('mark').onclick = () => { const tap = +now().toFixed(3), same = M.sams.find(s => Math.abs((s.t ?? s.tap) - tap) < .15); if (same) { sel = same; return report(); } const s = { tap }; M.sams.push(s); M.sams.sort((a, b) => (a.t ?? a.tap) - (b.t ?? b.tap)); if (M.sams[0] == s && M.sams[1]) { const n = M.sams[1]; if (n.sec) s.sec = undefined; } sel = s; edit(); };
 const move = d => { const b = sel.beat + d; if (b < 0 || b >= D.beats.length || M.sams.some(x => x != sel && x.beat == b)) return; sel.at = D.beats[b]; delete sel.force; if (!playing) pos = sel.at; edit(); };
 $('prev').onclick = () => move(-1); $('next').onclick = () => move(1);
 $('del').onclick = () => { const i = M.sams.indexOf(sel); M.sams.splice(i, 1); if (sel.sec && M.sams[i] && !M.sams[i].sec && i) M.sams[i].sec = sel.sec; if (M.sams[0]?.sec) { M.head = M.sams[0].sec; delete M.sams[0].sec; } sel = null; edit(); };
-$('play').onclick = () => playing ? stop() : (pos >= end() - .2 && (pos = 0), play()); $('back').onclick = () => seek(now() - 5); $('fwd').onclick = () => seek(now() + 5);
+$('play').onclick = () => playing ? (stop(), settle()) : (pos >= end() - .2 && (pos = 0), play()); $('back').onclick = () => { seek(now() - 5); settle(); }; $('fwd').onclick = () => { seek(now() + 5); settle(); };
 let target = null; const here = () => sections()[secAt(floorBeat(now()))].of; for (const k of ['taal', 'matras']) $(k).addEventListener('focus', () => target = here());
 $('taal').onchange = e => { const t = TAALS.find(t => t[0] == e.target.value), o = target || here(); o.taal = e.target.value; $('matras').hidden = o.taal != 'Other'; o.matras = t ? t[1] : o.taal == 'Other' ? +$('matras').value || 0 : 0; e.target.blur(); target = null; edit(); };
 $('matras').onchange = e => { const v = Math.round(+e.target.value), o = target || here(); o.matras = v >= 2 && v <= 64 ? v : 0; edit(); };
@@ -136,11 +142,11 @@ $('optbtn').onclick = () => { const h = $('opts').hidden = !$('opts').hidden; $(
 $('raag').onchange = e => { M.raag = e.target.value.trim(); remember(); }; $('note').onchange = e => { M.note = e.target.value.trim(); remember(); };
 { let d = null; const c = $('strip');
   c.onpointerdown = e => { c.setPointerCapture(e.pointerId); d = { x: e.clientX, p: now(), m: 0, was: playing }; };
-  c.onpointermove = e => { if (!d) return; const dx = e.clientX - d.x; if (!d.m && Math.abs(dx) < 6) return; if (!d.m) { stop(); d.m = 1; } pos = Math.min(end() - .1, Math.max(0, d.p - dx * SPAN / c.clientWidth)); };
-  c.onpointerup = e => { if (!d) return; const q = d; d = null; if (q.m) { if (q.was) play(); return; } const r = c.getBoundingClientRect(), t = now() + (e.clientX - r.left - r.width / 2) * SPAN / r.width, s = M.sams.find(s => Math.abs((s.t ?? s.tap) - t) * r.width / SPAN < 26); sel = s || null; report(); if (!s) seek(t); };
+  c.onpointermove = e => { if (!d) return; const dx = e.clientX - d.x; if (!d.m && Math.abs(dx) < (e.pointerType == 'mouse' ? 6 : 12)) return; if (!d.m) { stop(); d.m = 1; } pos = Math.min(end() - .1, Math.max(0, d.p - dx * SPAN / c.clientWidth)); };
+  c.onpointerup = e => { if (!d) return; const q = d; d = null; if (q.m) { if (q.was) play(); settle(); return; } const r = c.getBoundingClientRect(), t = now() + (e.clientX - r.left - r.width / 2) * SPAN / r.width, s = nearest(t, 26 * SPAN / r.width); if (s && !playing) goTo(s); else if (s) { sel = s; report(); } else { seek(t); settle(); } };
   c.onpointercancel = () => { if (d?.m && d.was) play(); d = null; };
   c.onkeydown = e => { const k = { ArrowLeft: -.1, ArrowRight: .1 }[e.key]; if (k) { e.preventDefault(); seek(now() + k); } };
-  $('over').onclick = e => { sel = null; report(); const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * file.duration); }; }
+  $('over').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * file.duration); settle(); }; }
 addEventListener('keydown', e => { if (/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName) || !D) return; if (e.key == ' ') { e.preventDefault(); $('play').click(); } if (e.key == 'm') $('mark').click(); });
 
 // ---- saving. The file has the same fields as the marks in the dataset.

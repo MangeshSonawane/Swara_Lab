@@ -34,6 +34,7 @@ canvas{display:block;width:100%}
 .play{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:8px;margin:12px 0 8px}
 #mark{width:100%;min-height:68px;font-size:21px;font-weight:700;background:var(--sam);border-color:var(--sam);color:var(--onsam)}
 .edit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.edit button{padding-inline:6px;line-height:1.25}
+.edit span{align-self:center;text-align:center;line-height:1.25;font-variant-numeric:tabular-nums}
 .wide{width:100%;margin-top:8px}
 .check{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:6px}.check input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--accent)}
 #fit{margin:12px 0 4px}
@@ -71,6 +72,7 @@ canvas{display:block;width:100%}
 </div>
 <div class="play"><button id="back">Back 5 s</button><button id="play" class="main">Play</button><button id="fwd">On 5 s</button></div>
 <button id="mark">Mark sam</button>
+<div class="edit" id="samnav" hidden><button id="samback">Previous sam</button><span id="samno" role="status"></span><button id="samfwd">Next sam</button></div>
 <div class="edit" id="samedit" hidden><button id="prev">1 matra earlier</button><button id="next">1 matra later</button><button id="del">Remove sam</button></div>
 <p id="fit" role="status"></p>
 <button class="wide" id="force" hidden></button>
