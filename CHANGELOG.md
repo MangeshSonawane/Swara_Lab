@@ -10,13 +10,23 @@ What was added, what broke, why, and how it was fixed, across all the tools in t
 | Swara Lab, command line | `swaralab shift`, `sa`, `pitch` | 0.3.0 | `main` |
 | Clean-up, command line | `swaralab clean`: hum, clicks and hiss | 0.5.0 | `feature/cleanup_auto` |
 | Clean-up, web page | The same clean-up in the browser, live | v2 | `feature/cleanup_web` |
-| Layalab, web page | Mark the sam, name the taal, get the matras | v6 | `feature/layalab` |
+| Layalab, web page | Mark the sam, name the taal, get the matras | v7 | `feature/layalab` |
 
 Development began on 8 December 2026. The early commits were combined into a few when this repository was made public on 25 December. The list at the end shows all the original ones.
 
 ---
 
 ## 25 December 2026
+
+### Layalab v7
+
+**Added**
+- Gaps, for when an improvisation leaves the taal and comes back later. "Taal stops here" ends the count at that moment, and the next marked sam starts it again. The page then says, for example, "The taal doesn't fit here, 1:40 to 1:59. It resumes with the sam at 1:59."
+- When two sams don't fit together, "The playing left the taal in between" makes the gap by itself. It begins where the tabla falls silent. If the tabla never does, the start is a guess, and pressing "Taal stops here instead" at the right moment corrects it.
+- Gaps are shown grey on the strip, listed with the sections, and saved with the marks.
+
+**Changed**
+- "Taal ends here" in Options is gone, because "Taal stops here" does the same.
 
 ### Layalab v6
 
