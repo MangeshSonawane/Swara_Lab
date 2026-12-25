@@ -10,13 +10,23 @@ What was added, what broke, why, and how it was fixed, across all the tools in t
 | Swara Lab, command line | `swaralab shift`, `sa`, `pitch` | 0.3.0 | `main` |
 | Clean-up, command line | `swaralab clean`: hum, clicks and hiss | 0.5.0 | `feature/cleanup_auto` |
 | Clean-up, web page | The same clean-up in the browser, live | v2 | `feature/cleanup_web` |
-| Layalab, web page | Mark the sam, name the taal, get the matras | v5 | `feature/layalab` |
+| Layalab, web page | Mark the sam, name the taal, get the matras | v6 | `feature/layalab` |
 
 Development began on 8 December 2026. The early commits were combined into a few when this repository was made public on 25 December. The list at the end shows all the original ones.
 
 ---
 
 ## 25 December 2026
+
+### Layalab v6
+
+**Added**
+- "Previous sam" and "Next sam" step through the marked sams, with a line such as "Sam 3 of 8, 1:08" between them.
+
+**Fixed: only the last marked sam could be corrected**
+- *What happened:* after scrolling back to an earlier sam, "1 matra earlier", "1 matra later" and "Remove sam" still changed the last sam marked, even when it was off the screen.
+- *Why:* marking a sam selected it, and scrolling did not change that. The only way to select another was to tap on its flag, and if the finger moved more than 6 pixels, the tap counted as a scroll.
+- *Fix:* the sam at the line is selected when you scroll to it, and one that has left the screen is let go. A tap on a flag may now wobble up to 12 pixels, and brings that sam to the line.
 
 ### Layalab v5
 
