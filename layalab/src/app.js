@@ -155,10 +155,16 @@ $('open').onchange = async e => { const f = e.target.files[0]; e.target.value = 
 let opening = 0;
 $('file').onclick = e => { e.target.value = ''; };
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const no = ++opening; stop(); D = null; buf = null; $('work').hidden = $('keep').hidden = true; const say = (t, warn) => { $('state').textContent = t; $('state').className = warn ? 'small warn' : 'small'; };
-  try { say('Opening the recording…'); $('prog').hidden = false; $('prog').removeAttribute('value');
-    const b = await new (window.OfflineAudioContext || webkitOfflineAudioContext)(1, 1, RATE).decodeAudioData(await f.arrayBuffer()); if (no != opening) return;
-    // one channel is enough, and saves memory on a phone
-    const y = new Float32Array(b.getChannelData(0)); if (b.numberOfChannels > 1) { const r = b.getChannelData(1); for (let i = 0; i < y.length; i++) y[i] = (y[i] + r[i]) / 2; }
+  try { $('prog').hidden = false; $('prog').value = 0;
+    const step = t => p => { if (no != opening) throw Error('another recording was chosen'); $('prog').value = p; say(`${t} ${Math.round(p * 100)}%`); };
+    step('Reading the file…')(0); const u8 = await readFile(f, step('Reading the file…')); step('Unpacking the audio…')(0);
+    let y = null; try { y = await unpackPieces(u8, RATE, step('Unpacking the audio…')); } catch (err) { if (err?.name != 'EncodingError') throw err; }
+    if (!y) { // MP3, WAV and the rest: all in one go, so there is no progress to show
+      say('Unpacking the audio…'); $('prog').removeAttribute('value'); const slow = setTimeout(() => { if (no == opening) say('Still unpacking the audio. A long recording can be too big for a phone in this format. If nothing happens in a minute, try it as M4A.'); }, 20000);
+      let b; try { b = await new (window.OfflineAudioContext || webkitOfflineAudioContext)(1, 1, RATE).decodeAudioData(u8.buffer); } finally { clearTimeout(slow); } if (no != opening) return;
+      // one channel is enough, and saves memory on a phone
+      y = new Float32Array(b.getChannelData(0)); if (b.numberOfChannels > 1) { const r = b.getChannelData(1); for (let i = 0; i < y.length; i++) y[i] = (y[i] + r[i]) / 2; }
+    }
     const mono = new AudioBuffer({ length: y.length, sampleRate: RATE, numberOfChannels: 1 }); mono.copyToChannel(y, 0); if (y.length < RATE * 5) throw Error('it is shorter than 5 seconds');
     say('Listening for the strokes…'); while (busy) await new Promise(r => setTimeout(r, 50));
     const r = await ask({ audio: y }, [y.buffer], p => { if (no == opening) $('prog').value = p; }); if (no != opening) return;

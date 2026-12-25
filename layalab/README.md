@@ -4,6 +4,7 @@ Taal and sam marking page: open a recording, mark a sam, name the taal, and the 
 
 - `src/tracker.js`: stroke detection and matra tracking. `src/worker.js` runs it off the page. `src/app.js`, `src/index.html`: the page.
 - `src/cycle.js`: finds the laya and the number of matras in the cycle with no marks. The page shows these stretches, offers the taals with that count, and starts the tracker from that laya.
+- `src/open.js`: opens M4A recordings in 30-second pieces, so a phone never holds the whole unpacked stereo file. MP3, WAV and the rest are still opened in one go by the browser.
 - `./build.sh` writes `dist/index.html`. Raise `VERSION` by 1 for every build handed over.
 - New versions go to the `test/` folder of the public `layalab` repo first, and to its main page after the go-ahead. Recordings never go there.
 
