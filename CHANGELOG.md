@@ -10,13 +10,20 @@ What was added, what broke, why, and how it was fixed, across all the tools in t
 | Swara Lab, command line | `swaralab shift`, `sa`, `pitch` | 0.3.0 | `main` |
 | Clean-up, command line | `swaralab clean`: hum, clicks and hiss | 0.5.0 | `feature/cleanup_auto` |
 | Clean-up, web page | The same clean-up in the browser, live | v2 | `feature/cleanup_web` |
-| Layalab, web page | Mark the sam, name the taal, get the matras | v4 | `feature/layalab` |
+| Layalab, web page | Mark the sam, name the taal, get the matras | v5 | `feature/layalab` |
 
 Development began on 8 December 2026. The early commits were combined into a few when this repository was made public on 25 December. The list at the end shows all the original ones.
 
 ---
 
 ## 25 December 2026
+
+### Layalab v5
+
+**Changed**
+- The answer comes first. One line at the top gives the matras, the laya and where the cycle starts, with the taals that fit as buttons under it. Less likely counts are behind a "More" button. Once you choose a taal or mark sams, the line follows you.
+- "1 matra earlier", "1 matra later" and "Remove sam" show only while a sam is selected. Tap elsewhere on the strip to let go of it.
+- "Matras are half as fast" and "twice as fast" moved into Options.
 
 ### Layalab v4
 
