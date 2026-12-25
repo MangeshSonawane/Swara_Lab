@@ -34,7 +34,7 @@ canvas{display:block;width:100%}
 .play{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:8px;margin:12px 0 8px}
 #mark{width:100%;min-height:68px;font-size:21px;font-weight:700;background:var(--sam);border-color:var(--sam);color:var(--onsam)}
 .edit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.edit button{padding-inline:6px;line-height:1.25}
-.edit span{align-self:center;text-align:center;line-height:1.25;font-variant-numeric:tabular-nums}
+.two{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.edit span{align-self:center;text-align:center;line-height:1.25;font-variant-numeric:tabular-nums}
 .wide{width:100%;margin-top:8px}
 .check{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:6px}.check input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--accent)}
 #fit{margin:12px 0 4px}
@@ -56,8 +56,8 @@ canvas{display:block;width:100%}
 <section class="card" id="work" hidden>
 <h2><span class="n">2</span> Sam and taal <button class="optbtn" id="optbtn" aria-expanded="false" aria-controls="opts">⚙ Options</button></h2>
 <div class="opts" id="opts" hidden>
-<p class="small">If matras are shown where there is no tabla, or are missing where there is, go to the right moment and press one of these.</p>
-<div class="edit" style="grid-template-columns:1fr 1fr"><button id="from">Taal starts here</button><button id="to">Taal ends here</button></div>
+<p class="small">If the matras begin too early or too late, go to where the tabla starts and press this.</p>
+<button class="wide" id="from">Taal starts here</button>
 <button class="wide" id="auto" hidden>Find start and end by itself again</button>
 <p class="small">If the matras are counted at double or half the speed you feel, change that here.</p>
 <div class="edit" style="grid-template-columns:1fr 1fr"><button id="slow">Matras are half as fast</button><button id="fast">Matras are twice as fast</button></div>
@@ -74,7 +74,9 @@ canvas{display:block;width:100%}
 <button id="mark">Mark sam</button>
 <div class="edit" id="samnav" hidden><button id="samback">Previous sam</button><span id="samno" role="status"></span><button id="samfwd">Next sam</button></div>
 <div class="edit" id="samedit" hidden><button id="prev">1 matra earlier</button><button id="next">1 matra later</button><button id="del">Remove sam</button></div>
+<div class="edit two"><button id="stopt" hidden>Taal stops here</button><button id="nogap" hidden>Remove this gap</button></div>
 <p id="fit" role="status"></p>
+<button class="wide" id="left" hidden>The playing left the taal in between</button>
 <button class="wide" id="force" hidden></button>
 <button class="wide" id="sec" hidden></button>
 <label class="check"><input type="checkbox" id="click">Click on every matra while playing (higher click on sam)</label>

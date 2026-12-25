@@ -132,20 +132,23 @@ function tablaRange(raw, beats, i0, i1) {
 // Work out all matras. sections: [{ taps: [{ f, exact, force }], n, factor, period }], f in frames (exact: not a tap, use as it is),
 // period: matra period to start from in frames when it is known, n matras in the taal or 0, one section per change of sam, laya or taal.
 // A later sam that already falls on a whole number of cycles leaves the matras alone. One that doesn't makes the matras before it be counted again;
-// when that would need an unlikely laya it is reported in `off` instead, unless the listener forces it.
+// when that would need an unlikely laya it is reported in `off` instead, unless the listener forces it. quiet: matras counted there until the tabla falls silent, if it does.
+// A section with a gap (a frame) begins after the playing left the taal there: no matras between that frame and its first sam.
 // from, to: frames where the listener says the taal starts and ends.
-function fillAll({ x, raw }, sections, from = null, to = null) {
-  const place = (t, P) => t.exact ? Math.round(t.f) : snap(x, t.f, P);
+function fillAll({ x: whole, raw }, sections, from = null, to = null) {
+  const place = (t, P) => t.exact ? Math.round(t.f) : snap(whole, t.f, P);
   const starts = sections.map(s => place(s.taps[0], .5 * FPS)), beats = [], out = [], nearest = (a, f) => { let b = 0; for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - f) < Math.abs(a[b] - f)) b = i; return b; };
-  sections.forEach((s, q) => {
-    const a = starts[q], end = q + 1 < starts.length ? starts[q + 1] : null, n = s.n; let P = (s.period || period(x, a)) * (s.factor || 1);
+  sections.forEach((s, q) => { const x = whole.subarray(0, sections[q + 1]?.gap != null ? Math.max(starts[q] + 2, Math.round(sections[q + 1].gap) + 1) : whole.length);
+    const gap = sections[q + 1]?.gap ?? null, end = q + 1 < starts.length && gap == null ? starts[q + 1] : null, a = starts[q], n = s.n, was = s.gap != null && beats.length > 8 ? beats.slice(-17) : null;
+    // with a gap the section stops there, and the one after it begins at the laya the playing left with
+    let P = s.period ? s.period * (s.factor || 1) : was ? (was.at(-1) - was[0]) / (was.length - 1) * (s.factor || 1) / (sections[q - 1].factor || 1) : period(x, a) * (s.factor || 1);
     // two sams are at least one cycle apart, which settles laya that was taken as half as fast
     if (n && s.taps[1]) { const g = s.taps[1].f - a, c = Math.max(1, Math.round(g / n / P)), p = g / n / c; if (Math.abs(Math.log(p / P)) < .3 || (g / n < .7 * P && (s.factor || 1) == 1)) P = p; }
     let b = fillSection(x, [a], end, P, q == 0), prev = b.indexOf(a); const idx = [prev], off = [];
     for (let i = 1; i < s.taps.length; i++) { let k = nearest(b, s.taps[i].f); const count = k - prev, far = Math.abs(b[k] - s.taps[i].f + 3) > .22 * ((b[k + 1] ?? 2 * b[k] - b[k - 1]) - b[k]);
       if (n && (count % n || far)) { const p0 = b[prev], z = Math.max(0, prev - 9), before = prev - z > 3 ? (p0 - b[z]) / (prev - z) : P, loc = count > 0 ? (b[k] - p0) / count : P, p1 = place(s.taps[i], loc), r = p1 > p0 + loc ? refit(x, p0, p1, n, count, before) : null;
         if (r && (s.taps[i].force || r.cost < (count % n ? 10 : 1.5))) { b = b.slice(0, prev).concat(r.beats.slice(0, -1), fillSection(x, [p1], end, r.last)); k = b.indexOf(p1); }
-        else if (count % n) off.push({ i, count, canFit: !!r }); }
+        else if (count % n) { const q = tablaRange(raw, b.slice(0, k + 1), prev, prev)[1]; off.push({ i, count, canFit: !!r, quiet: k - q > 4 ? q - prev : null }); } }
       idx.push(k); prev = k; }
     if (q && beats.at(-1) === b[0]) beats.pop();
     const base = beats.length; for (const f of b) beats.push(f); out.push({ start: base + idx[0], marks: idx.map(i => i + base), off, period: P });

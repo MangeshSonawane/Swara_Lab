@@ -17,6 +17,8 @@ Taal and sam marking page: open a recording, mark a sam, name the taal, and the 
 
 A new section (shifted sam, new laya or new taal) is tracked on its own from its first sam.
 
+Where the playing leaves the taal, the section stops and the next one starts with the sam where the taal comes back (`sec.gap` in the marks, `gaps` in the saved file, in seconds). No matras are shown in between. When a later sam doesn't fit, the page can make the gap itself: from where the tabla falls silent if it does, otherwise from the last whole cycles before that sam. That start is a guess, for the listener to correct.
+
 ## Checks
 
     node test/marks.js <track>          # tracker against the marked sams, audio as 22050 Hz mono .f32 files in $LAYALAB_AUDIO
