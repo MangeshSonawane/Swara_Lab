@@ -10,13 +10,24 @@ What was added, what broke, why, and how it was fixed, across all the tools in t
 | Swara Lab, command line | `swaralab shift`, `sa`, `pitch` | 0.3.0 | `main` |
 | Clean-up, command line | `swaralab clean`: hum, clicks and hiss | 0.5.0 | `feature/cleanup_auto` |
 | Clean-up, web page | The same clean-up in the browser, live | v2 | `feature/cleanup_web` |
-| Layalab, web page | Mark the sam, name the taal, get the matras | v3 | `feature/layalab` |
+| Layalab, web page | Mark the sam, name the taal, get the matras | v4 | `feature/layalab` |
 
 Development began on 8 December 2026. The early commits were combined into a few when this repository was made public on 25 December. The list at the end shows all the original ones.
 
 ---
 
 ## 25 December 2026
+
+### Layalab v4
+
+**Added**
+- A real progress bar while a recording opens, with separate messages for reading the file and unpacking the audio.
+
+**Fixed: the page got stuck on "Opening the recording…" on a phone**
+- *What happened:* a 16 MB M4A did not open after about a minute in one phone browser. The same file opened in Chrome on the same phone.
+- *Why:* the page asked the browser to unpack the whole recording in one go. A small M4A can hold a long recording: 45 minutes in stereo takes close to 1 GB unpacked. That is the likely cause, but it could not be reproduced on a computer.
+- *Fix:* M4A files are unpacked 30 seconds at a time, so far less memory is needed. If a step gives no answer for 20 seconds, the page stops and says which one.
+- *Weak point:* MP3 and WAV are still opened in one go. The page only says so if that takes long.
 
 ### Layalab v3
 
